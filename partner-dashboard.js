@@ -184,16 +184,19 @@
 
   async function fetchOwnedData() {
     const [vehicleResult, reservationResult, maintenanceResult] = await Promise.all([
-      db.from('vehicles').select('id,uid,name,slug,make,model,registration_number,description,price_per_day,price_12h,price_24h,driver_mode,driver_fee,extra_driver_fee,transmission,fuel,seats,status,image_urls,fleet_group,contract_start_date,contract_end_date,created_at').order('created_at', { ascending: false }).limit(500),
-      db.from('reservations').select('id,reference,vehicle_id,partner_user_id,vehicles(name,make,model,registration_number),customer_name,customer_phone,whatsapp_phone,customer_email,customer_address,customer_license,customer_cin,start_at,end_at,days,total_amount,manual_discount_type,manual_discount_value,manual_discount_amount,deposit_amount,payment_status,status,with_driver,trip_from,trip_to,delivery_fee,recovery_fee,notes,rate_12h,payment_method,created_at').order('created_at', { ascending: false }).limit(1000),
+      db.from('vehicles').select('id,uid,name,slug,make,model,registration_number,owner_user_id,description,price_per_day,price_12h,price_24h,driver_mode,driver_fee,extra_driver_fee,transmission,fuel,seats,status,image_urls,fleet_group,contract_start_date,contract_end_date,created_at').order('created_at', { ascending: false }).limit(500),
+      db.from('reservations').select('id,reference,vehicle_id,partner_user_id,vehicles(uid,name,make,model,registration_number),customer_name,customer_phone,whatsapp_phone,customer_email,customer_address,customer_license,customer_cin,start_at,end_at,days,total_amount,manual_discount_type,manual_discount_value,manual_discount_amount,deposit_amount,payment_status,status,with_driver,trip_from,trip_to,delivery_fee,recovery_fee,notes,rate_12h,payment_method,created_at').order('created_at', { ascending: false }).limit(1000),
       db.from('maintenance').select('id,vehicle_id,start_at,end_at,reason,maintenance_type').order('start_at', { ascending: false }).limit(500),
     ]);
     if (vehicleResult.error) throw new Error(`Chargement des voitures impossible : ${vehicleResult.error.message}`);
     if (reservationResult.error) throw new Error(`Chargement des réservations impossible : ${reservationResult.error.message}`);
     if (maintenanceResult.error) throw new Error(`Chargement du calendrier impossible : ${maintenanceResult.error.message}`);
-    state.vehicles = vehicleResult.data || [];
-    state.reservations = reservationResult.data || [];
-    state.maintenances = maintenanceResult.data || [];
+    const rawReservations = reservationResult.data || [];
+    const assignedVehicleIds = new Set(rawReservations.filter(row => row.partner_user_id === state.user?.id).map(row => row.vehicle_id));
+    state.vehicles = (vehicleResult.data || []).filter(vehicle => vehicle.owner_user_id === state.user?.id || assignedVehicleIds.has(vehicle.id));
+    const visibleVehicleIds = new Set(state.vehicles.map(vehicle => vehicle.id));
+    state.reservations = rawReservations.filter(row => visibleVehicleIds.has(row.vehicle_id));
+    state.maintenances = (maintenanceResult.data || []).filter(row => visibleVehicleIds.has(row.vehicle_id));
     const ids = state.reservations.map(row => row.id);
     state.payments = [];
     for (let offset = 0; offset < ids.length; offset += 100) {
@@ -206,7 +209,7 @@
 
   function relatedReservations() {
     const ids = new Set(state.vehicles.map(vehicle => vehicle.id));
-    return state.reservations.filter(row => ids.has(row.vehicle_id) || row.partner_user_id === state.user?.id);
+    return state.reservations.filter(row => ids.has(row.vehicle_id));
   }
 
   function updateMetrics() {
@@ -225,7 +228,8 @@
   function vehicleLabel(vehicle) {
     const base = vehicle.name || [vehicle.make, vehicle.model].filter(Boolean).join(' ') || 'Voiture';
     const identifier = vehicle.uid != null ? ` · UID-${String(vehicle.uid).padStart(6, '0')}` : '';
-    return `${base}${identifier}`;
+    const plate = vehicle.registration_number ? ` · Plaque ${vehicle.registration_number}` : '';
+    return `${base}${identifier}${plate}`;
   }
 
   function partnerFleetGroup(value) {

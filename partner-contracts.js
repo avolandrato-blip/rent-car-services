@@ -36,6 +36,17 @@
     return rows.filter(Boolean).slice().sort((a, b) => Date.parse(a.start_at || '') - Date.parse(b.start_at || ''));
   }
 
+  function renderCompleteTextContract(reservation, vehicle, rows, options = {}) {
+    const row = reservation || {};
+    const termsApi = root && root.RentCarContractTerms;
+    const terms = termsApi ? termsApi.buildContractTerms(Boolean(row.with_driver), row.distance_band || '0_30') : '<h2>Articles contractuels</h2><p>Les conditions contractuelles complètes sont annexées au présent document.</p>';
+    const lessor = safeText(row.partner_user_id ? (root?.__partnerProfile?.business_name || root?.__partnerProfile?.display_name) : 'ANDRIANASOLO Volandrato — Rent Car Service', 'Rent Car Service');
+    const vehicleName = safeText(vehicle?.name || [vehicle?.make, vehicle?.model].filter(Boolean).join(' '), 'Véhicule');
+    const signature = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(String(options.clientSignatureDataUrl || '')) ? `<img src="${esc(options.clientSignatureDataUrl)}" alt="Signature du locataire">` : '';
+    const periodRows = rows.map(item => `<tr><td>${esc(dateTime(item.start_at))}</td><td>${esc(dateTime(item.end_at))}</td><td>${Number(item.days || 0) || 1}</td><td>${esc(money(item.total_amount))}</td></tr>`).join('');
+    return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Contrat ${esc(row.reference || '')}</title><style>body{font:11pt/1.5 Arial,Helvetica,sans-serif;max-width:820px;margin:30px auto;color:#182b38}h1,h2{color:#0b527d}h1{text-align:center;font-size:20pt}h2{font-size:14pt;border-bottom:1px solid #c7d4dc;padding-bottom:4px;margin-top:20px}table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #b8c5cd;padding:7px;text-align:left}th{background:#edf2f5}.sign{display:grid;grid-template-columns:1fr 1fr;gap:50px;margin-top:60px}.sign>div{min-height:130px;border-top:1px solid #555;padding-top:8px}.sign img{display:block;max-width:250px;max-height:100px;object-fit:contain}@media print{body{margin:15mm}}</style></head><body><h1>CONTRAT DE LOCATION DE VÉHICULE</h1><p><strong>Référence :</strong> ${esc(row.reference || '—')} · <strong>Date :</strong> ${esc(new Date().toLocaleDateString('fr-FR'))}</p><h2>Article 1 : Identification et conditions financières</h2><p><strong>Loueur :</strong> ${esc(lessor)}<br><strong>Locataire :</strong> ${esc(row.customer_name || '—')}<br><strong>Téléphone :</strong> ${esc(row.customer_phone || '—')}<br><strong>Adresse :</strong> ${esc(row.customer_address || '—')}<br><strong>CIN :</strong> ${esc(row.customer_cin || '—')} · <strong>Permis :</strong> ${esc(row.customer_license || '—')}</p><table><tr><th>Véhicule</th><td>${esc(vehicleName)}</td></tr><tr><th>UID</th><td>${vehicle?.uid != null ? esc(`UID-${String(vehicle.uid).padStart(6, '0')}`) : '—'}</td></tr><tr><th>Immatriculation</th><td>${esc(vehicle?.registration_number || '—')}</td></tr><tr><th>Trajet</th><td>${esc([row.trip_from,row.trip_to].filter(Boolean).join(' → ') || '—')}</td></tr><tr><th>Total</th><td>${esc(money(rows.reduce((sum,item)=>sum+Number(item.total_amount||0),0)))}</td></tr></table><table><thead><tr><th>Début</th><th>Fin</th><th>Jours</th><th>Montant</th></tr></thead><tbody>${periodRows}</tbody></table>${terms}<div class="sign"><div><strong>LE LOCATAIRE</strong><br>${esc(row.customer_name || '—')}<br>${signature || '<br><br>Signature'}</div><div><strong>LE LOUEUR</strong><br>${esc(lessor)}<br><br>Signature</div></div><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),350));<\/script></body></html>`;
+  }
+
   function renderHtml(templateKey, reservation, vehicle = {}, groupedRows = [], options = {}) {
     if (templateKey !== TEMPLATE_KEY) throw new Error('Modèle de contrat partenaire inconnu.');
     const rows = periodsFor(reservation || {}, groupedRows);
@@ -65,7 +76,7 @@
     if (pageUrls.length !== 4 || pageUrls.some(url => {
       try { const parsed = new URL(String(url)); return parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.supabase.co') || !parsed.pathname.includes('/storage/v1/object/sign/partner-contract-templates/'); }
       catch { return true; }
-    })) throw new Error('Les pages du modèle privé ne sont pas disponibles.');
+    })) return renderCompleteTextContract(reservation, vehicle, rows, options);
     const pages = [1, 2, 3, 4].map(number => {
       let overlays = '';
       if (number === 1) {
