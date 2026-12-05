@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const ALLOWED_ORIGINS = new Set([
   "https://avolandrato-blip.github.io",
   "https://vices-nu.vercel.app",
+  "https://rent-car-services-nu.vercel.app",
 ]);
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -97,9 +98,22 @@ Deno.serve(async req => {
     const { data: credential, error: credentialError } = await service.from("partner_initial_credentials")
       .select("password_hash").eq("user_id", authData.user.id).maybeSingle();
     if (credentialError) return json({ error: "Impossible de vérifier le mot de passe temporaire." }, 500);
-    const submittedHash = await sha256(temporaryPassword);
-    if (!credential?.password_hash || !constantTimeEqual(submittedHash, credential.password_hash)) {
-      return json({ error: "Le mot de passe temporaire ne correspond pas." }, 401);
+    if (credential?.password_hash) {
+      const submittedHash = await sha256(temporaryPassword);
+      if (!constantTimeEqual(submittedHash, credential.password_hash)) {
+        return json({ error: "Le mot de passe temporaire ne correspond pas." }, 401);
+      }
+    } else {
+      // Compatibilité avec les comptes créés avant la table privée des secrets
+      // temporaires : Auth reste la seule source de vérification du mot de passe.
+      const verifier = createClient(supabaseUrl, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { error: temporaryAuthError } = await verifier.auth.signInWithPassword({
+        email: authData.user.email || "",
+        password: temporaryPassword,
+      });
+      if (temporaryAuthError) return json({ error: "Le mot de passe temporaire ne correspond pas." }, 401);
     }
     const { error: authUpdateError } = await service.auth.admin.updateUserById(authData.user.id, { password: newPassword, email_confirm: true });
     if (authUpdateError) return json({ error: "Supabase Auth n’a pas accepté le nouveau mot de passe." }, 400);

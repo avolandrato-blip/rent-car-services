@@ -149,7 +149,18 @@
       const { data, error } = await db.functions.invoke('manage-partner-account', {
         body: { action: 'complete_first_login', temporary_password: temporaryPassword, new_password: password },
       });
-      if (error || data?.ok !== true) throw error || new Error(data?.error || 'La première connexion n’a pas pu être validée. Réessayez.');
+      if (error) {
+        let detail = data?.error || error.message;
+        try {
+          const response = error.context;
+          if (response?.clone) {
+            const body = await response.clone().json();
+            detail = body?.error || detail;
+          }
+        } catch (_) { /* Supabase peut ne pas exposer le corps de la réponse. */ }
+        throw new Error(detail || 'La fonction de première connexion a refusé la demande.');
+      }
+      if (data?.ok !== true) throw new Error(data?.error || 'La première connexion n’a pas pu être validée. Réessayez.');
       const loginName = state.profile?.login_name;
       await db.auth.signOut();
       const { data: signedIn, error: signInError } = await db.auth.signInWithPassword({
