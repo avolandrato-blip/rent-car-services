@@ -26,10 +26,10 @@ test('la RPC autorise les réservations confirmées et terminées tout en conser
 
 test('le dialogue appelle la RPC avec les dates et explique la conservation des paiements', () => {
   const editor = read('reservation-date-editor.js');
-  assert.match(editor, /update_confirmed_reservation_dates/);
+  assert.match(editor, /update_reservation_dates_and_total/);
   assert.match(editor, /p_start_at: startDate\.toISOString\(\)/);
   assert.match(editor, /p_end_at: endDate\.toISOString\(\)/);
-  assert.match(editor, /ne seront pas recalculés automatiquement/);
+  assert.match(editor, /total est recalculé automatiquement/);
   assert.match(editor, /endDate <= startDate/);
   assert.match(editor, /!\['pre_reserved', 'reserved', 'completed'\]\.includes\(reservation\.status\)/);
   assert.match(editor, /pré-réservations, réservations confirmées ou terminées peuvent être modifiées/);

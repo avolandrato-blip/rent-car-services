@@ -13,6 +13,37 @@
     document.head.appendChild(style);
   }
 
+  function estimateTotal(reservation, startValue, endValue) {
+    const vehicle = (window.vehicles || []).find(item => item.id === reservation.vehicle_id) || {};
+    const hours = (new Date(endValue) - new Date(startValue)) / 3600000;
+    if (!Number.isFinite(hours) || hours <= 0) return null;
+    const days = Math.max(1, Math.ceil(hours / 24));
+    const rate12 = Number(reservation.rate_12h || vehicle.price_12h || vehicle.price_per_day || 0);
+    const rate24 = Number(reservation.rate_24h || vehicle.price_24h || 0);
+    const band = reservation.distance_band || '0_30';
+    let rental = 0;
+    if (band === '0_30') {
+      if (hours <= 12) rental = rate12;
+      else if (hours <= 24) rental = rate24 || rate12 * 2;
+      else if (hours <= 36) rental = (rate24 || rate12 * 2) + rate12;
+      else if (hours <= 48) rental = (rate24 || rate12 * 2) * 2;
+      else {
+        rental = rate12 * days;
+        rental = Math.round(rental * (days >= 10 ? 0.9 : days >= 5 ? 0.97 : 1));
+      }
+    } else {
+      const key = band === '30_100' ? 'price_30_100_per_day' : band === '100_200' ? 'price_100_200_per_day' : 'price_over_200_per_day';
+      rental = Number(vehicle[key] || 0) * days;
+    }
+    if (!rental && Number(reservation.total_amount || 0)) return null;
+    const delivery = Number(reservation.delivery_fee || 0);
+    const recovery = Number(reservation.recovery_fee || 0);
+    const extraDriver = reservation.extra_driver_requested === true;
+    const driverRate = vehicle.driver_mode === 'with_driver' ? Number(vehicle.extra_driver_fee || 0) : Number(vehicle.driver_fee || 30000);
+    const chauffeur = extraDriver ? driverRate * days : 0;
+    return Math.max(0, rental + delivery + recovery + chauffeur - Number(reservation.promo_discount || 0));
+  }
+
   window.openReservationDateEditor = function (reservation, { onSaved } = {}) {
     if (!reservation?.id || !['pre_reserved', 'reserved', 'completed'].includes(reservation.status)) {
       alert('Seules les pré-réservations, réservations confirmées ou terminées peuvent être modifiées.');
@@ -30,8 +61,9 @@
         <div class="form-grid">
           <div class="field"><label for="reservation-date-start">Début</label><input id="reservation-date-start" type="datetime-local" required></div>
           <div class="field"><label for="reservation-date-end">Fin</label><input id="reservation-date-end" type="datetime-local" required></div>
+          <div class="field"><label for="reservation-date-total">Total après modification (Ar)</label><input id="reservation-date-total" type="number" min="0" step="1000" required></div>
         </div>
-        <p class="notice">Les conflits de réservation, les maintenances et les dates de contrat seront vérifiés avant l’enregistrement. Le total, les acomptes et les paiements déjà enregistrés ne seront pas recalculés automatiquement : vérifiez-les après modification.</p>
+        <p class="notice">Le total est recalculé automatiquement selon les nouvelles dates et les tarifs enregistrés. Vous pouvez le corriger manuellement si nécessaire. Les paiements déjà enregistrés sont conservés.</p>
         <p id="reservation-date-editor-status" class="notice" role="status" aria-live="polite" hidden></p>
         <div class="modal-actions"><button type="button" class="btn outline" data-close-reservation-date-editor>Annuler</button><button id="reservation-date-editor-submit" type="submit" class="btn primary">Enregistrer les dates</button></div>
       </form>
@@ -40,10 +72,15 @@
     const form = backdrop.querySelector('#reservation-date-editor-form');
     const start = backdrop.querySelector('#reservation-date-start');
     const end = backdrop.querySelector('#reservation-date-end');
+    const total = backdrop.querySelector('#reservation-date-total');
     const status = backdrop.querySelector('#reservation-date-editor-status');
     const submit = backdrop.querySelector('#reservation-date-editor-submit');
     start.value = localDateTimeValue(reservation.start_at);
     end.value = localDateTimeValue(reservation.end_at);
+    total.value = estimateTotal(reservation, start.value, end.value) ?? Number(reservation.total_amount || 0);
+    const refreshEstimatedTotal = () => { const estimated = estimateTotal(reservation, start.value, end.value); if (estimated != null) total.value = estimated; };
+    start.addEventListener('input', refreshEstimatedTotal);
+    end.addEventListener('input', refreshEstimatedTotal);
     backdrop.querySelector('[data-close-reservation-date-editor]').addEventListener('click', () => backdrop.remove());
     backdrop.addEventListener('click', event => { if (event.target === backdrop) backdrop.remove(); });
     form.addEventListener('submit', async event => {
@@ -59,13 +96,20 @@
       status.hidden = false;
       status.textContent = 'Vérification et enregistrement…';
       try {
-        const { error } = await window.rentCarSupabase.rpc('update_confirmed_reservation_dates', {
+        const totalAmount = Number(total.value);
+        if (!Number.isFinite(totalAmount) || totalAmount < 0) {
+          status.textContent = 'Saisissez un total valide.';
+          submit.disabled = false;
+          return;
+        }
+        const { error } = await window.rentCarSupabase.rpc('update_reservation_dates_and_total', {
           p_reservation_id: reservation.id,
           p_start_at: startDate.toISOString(),
-          p_end_at: endDate.toISOString()
+          p_end_at: endDate.toISOString(),
+          p_total_amount: totalAmount
         });
         if (error) throw error;
-        status.textContent = 'Dates mises à jour. Les montants et paiements sont inchangés.';
+        status.textContent = 'Dates et tarif mis à jour. Les paiements déjà enregistrés sont conservés.';
         try { await onSaved?.(); } catch (refreshError) { console.error('Reservation dates saved but the view could not refresh:', refreshError); }
         window.setTimeout(() => backdrop.remove(), 500);
       } catch (error) {
