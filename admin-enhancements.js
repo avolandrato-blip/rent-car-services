@@ -200,7 +200,7 @@
       if (!quote) { if (element) element.textContent = ''; return; }
       if (quote.requiresQuote) { element.textContent = `${quote.quoteReason}. Cette période doit être chiffrée avant l’enregistrement.`; return; }
       const autoDiscount = quote.durationDiscount ? ` − remise automatique de durée ${moneyValue(quote.durationDiscount)}` : '';
-      element.textContent = `${quote.vehicle.name} — ${quote.days} jour(s) — Location ${moneyValue(quote.rentalBeforeDiscount)}${autoDiscount} + options ${moneyValue(quote.options)} = ${moneyValue(quote.total)}`;
+      element.textContent = `${quote.vehicle.name || [quote.vehicle.make, quote.vehicle.model].filter(Boolean).join(' ')} · ${quote.vehicle.uid != null ? `UID-${String(quote.vehicle.uid).padStart(6, '0')}` : 'UID —'} · Plaque ${quote.vehicle.registration_number || '—'} — ${quote.days} jour(s) — Location ${moneyValue(quote.rentalBeforeDiscount)}${autoDiscount} + options ${moneyValue(quote.options)} = ${moneyValue(quote.total)}`;
     };
     ids.forEach(id => $(id)?.addEventListener('input', refresh));
     ids.forEach(id => $(id)?.addEventListener('change', refresh));
@@ -262,7 +262,7 @@
     });
     window.refreshOfficeVehicles = () => {
       if (!$('office-vehicle')) return;
-      $('office-vehicle').innerHTML = (typeof vehicles !== 'undefined' ? vehicles : []).slice().sort((a, b) => Number(a.price_per_day || 0) - Number(b.price_per_day || 0)).map(vehicle => `<option value="${vehicle.id}">${esc(vehicle.name)} — ${money(vehicle.price_per_day)}</option>`).join('');
+      $('office-vehicle').innerHTML = (typeof vehicles !== 'undefined' ? vehicles : []).slice().sort((a, b) => Number(a.price_per_day || 0) - Number(b.price_per_day || 0)).map(vehicle => `<option value="${vehicle.id}">${esc(vehicle.name || [vehicle.make, vehicle.model].filter(Boolean).join(' ') || 'Voiture')} · ${vehicle.uid != null ? `UID-${String(vehicle.uid).padStart(6, '0')}` : 'UID —'} · Plaque ${esc(vehicle.registration_number || '—')} — ${money(vehicle.price_per_day)}</option>`).join('');
     };
     window.refreshOfficeVehicles();
     const customerSelect = $('office-existing-customer');
