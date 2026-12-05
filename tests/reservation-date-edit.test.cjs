@@ -31,18 +31,18 @@ test('le dialogue appelle la RPC avec les dates et explique la conservation des 
   assert.match(editor, /p_end_at: endDate\.toISOString\(\)/);
   assert.match(editor, /ne seront pas recalculés automatiquement/);
   assert.match(editor, /endDate <= startDate/);
-  assert.match(editor, /!\['reserved', 'completed'\]\.includes\(reservation\.status\)/);
-  assert.match(editor, /confirmées ou terminées peuvent être modifiées/);
+  assert.match(editor, /!\['pre_reserved', 'reserved', 'completed'\]\.includes\(reservation\.status\)/);
+  assert.match(editor, /pré-réservations, réservations confirmées ou terminées peuvent être modifiées/);
   assert.match(read('admin-enhancements.js'), /reservation-date-editor\.js\?v=20261121-completed-dates/);
 });
 
 test('le tableau admin ajoute un bouton pour les périodes confirmées et terminées, puis rafraîchit après sauvegarde', () => {
   const admin = read('admin-enhancements.js');
   const page = read('admin.html');
-  assert.match(page, /\(item\.status==='reserved'\|\|item\.status==='completed'\)\?`<br><button type="button" class="btn outline" data-edit-reservation-dates=/);
+  assert.match(page, /\['pre_reserved','reserved','completed'\]\.includes\(item\.status\)\?`<br><button type="button" class="btn outline" data-edit-reservation-dates=/);
   assert.match(page, /onclick="window\.editReservationDates\('\$\{item\.id\}'\)"/);
   assert.match(admin, /function setupReservationDateActions\(\)/);
-  assert.match(admin, /!\['reserved', 'completed'\]\.includes\(row\.status\)/);
+  assert.match(admin, /!\['pre_reserved', 'reserved', 'completed'\]\.includes\(row\.status\)/);
   assert.match(admin, /data-edit-reservation-dates/);
   assert.match(admin, /window\.editReservationDates = function \(id\)/);
   assert.match(admin, /window\.openReservationDateEditor\(reservation, \{ onSaved: \(\) => window\.refreshAll/);

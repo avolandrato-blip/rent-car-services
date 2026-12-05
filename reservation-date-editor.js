@@ -14,8 +14,8 @@
   }
 
   window.openReservationDateEditor = function (reservation, { onSaved } = {}) {
-    if (!reservation?.id || !['reserved', 'completed'].includes(reservation.status)) {
-      alert('Seules les réservations confirmées ou terminées peuvent être modifiées.');
+    if (!reservation?.id || !['pre_reserved', 'reserved', 'completed'].includes(reservation.status)) {
+      alert('Seules les pré-réservations, réservations confirmées ou terminées peuvent être modifiées.');
       return;
     }
     ensureStyles();
