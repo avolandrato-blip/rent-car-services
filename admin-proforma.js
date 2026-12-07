@@ -3,6 +3,10 @@
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   const money = value => `${Math.round(Number(value) || 0).toLocaleString('fr-FR')} Ar`;
   const dateLabel = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString('fr-FR') : '—';
+  const dateTimeLabel = value => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  };
   const state = { vehicles: [], signature: '', loading: false, loaded: false };
 
   function addRow() {
@@ -14,8 +18,8 @@
       <label class="proforma-vehicle">Véhicule
         <select class="proforma-line-vehicle" required><option value="">Choisir un véhicule…</option>${state.vehicles.map(vehicle => `<option value="${escapeHtml(vehicle.id)}" data-rate="${Number(vehicle.price_per_day || 0)}">${escapeHtml(vehicle.name || [vehicle.make, vehicle.model].filter(Boolean).join(' ') || 'Véhicule')} — ${escapeHtml(vehicle.transmission || '—')}</option>`).join('')}</select>
       </label>
-      <label>Départ<input class="proforma-line-start" type="date" required></label>
-      <label>Retour<input class="proforma-line-end" type="date" required></label>
+      <label>Départ (date et heure)<input class="proforma-line-start" type="datetime-local" required></label>
+      <label>Retour (date et heure)<input class="proforma-line-end" type="datetime-local" required></label>
       <label>Prix convenu / jour (Ar)<input class="proforma-line-rate" type="number" min="0" step="1000" value="0" required></label>
       <div class="proforma-line-total" aria-live="polite">Montant : —</div>
       <button type="button" class="btn outline proforma-remove" aria-label="Retirer cette ligne">Retirer</button>`;
@@ -36,7 +40,10 @@
     const start = row.querySelector('.proforma-line-start').value;
     const end = row.querySelector('.proforma-line-end').value;
     const rate = Number(row.querySelector('.proforma-line-rate').value);
-    const days = start && end ? Math.floor((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000) : 0;
+    const startDate = new Date(start);
+    const endDate = new Date(end);
+    const hours = (endDate.getTime() - startDate.getTime()) / 3600000;
+    const days = Number.isFinite(hours) && hours > 0 ? Math.max(1, Math.ceil(hours / 24)) : 0;
     return { vehicle, start, end, days, rate, amount: days > 0 && rate >= 0 ? days * rate : 0 };
   }
 
@@ -100,7 +107,7 @@
     const signature = $('proforma-include-signature').checked && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(state.signature)
       ? state.signature
       : '';
-    const rows = lines.map((line, index) => `<tr><td>${index + 1}. ${escapeHtml(line.vehicle.name || line.vehicle.model || line.vehicle.make)}<small>${escapeHtml(line.vehicle.transmission || '')}</small></td><td>${dateLabel(line.start)} → ${dateLabel(line.end)}</td><td>${line.days}</td><td>${money(line.rate)}</td><td class="number">${money(line.amount)}</td></tr>`).join('');
+    const rows = lines.map((line, index) => `<tr><td>${index + 1}. ${escapeHtml(line.vehicle.name || line.vehicle.model || line.vehicle.make)}<small>${escapeHtml(line.vehicle.transmission || '')}</small></td><td>${dateTimeLabel(line.start)} → ${dateTimeLabel(line.end)}</td><td>${line.days}</td><td>${money(line.rate)}</td><td class="number">${money(line.amount)}</td></tr>`).join('');
     const signatureBlock = signature ? `<div class="signature"><b>Pour Rent Car Service</b><img src="${signature}" alt="Signature du loueur"><span>Le loueur</span></div>` : '<div class="signature signature-empty"><b>Pour Rent Car Service</b><span>Signature du loueur</span></div>';
     const printWindow = window.open('', '_blank');
     if (!printWindow) { alert('Autorisez les fenêtres pop-up pour imprimer la facture proforma.'); return; }
