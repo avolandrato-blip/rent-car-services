@@ -5,25 +5,52 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
-test('le bouton Devis peut résoudre une carte représentant un groupe de véhicules', () => {
+test('le bouton Devis d’une carte de véhicule ouvre le modal avec ce véhicule présélectionné', () => {
   const script = read('quote-interactions.js');
   const page = read('script.js');
-  assert.match(page, /onclick=\"openQuoteForVehicle\('\$\{fleetId\}'\)\"/);
-  assert.match(script, /groups\.find\(item => item\?\.id === id\)/);
-  assert.match(script, /selectedGroup\.vehicle \|\| selectedGroup\.units\?\.\[0\]/);
+  assert.match(page, /onclick="openQuoteForVehicle\('\$\{fleetId\}'\)"/);
+  assert.match(script, /window\.openQuoteForVehicle = id => openQuoteRequest\(id\)/);
+  assert.match(script, /selected\?\.id/);
 });
 
-test('le devis public affiche un modal responsive et signale les erreurs de génération', () => {
+test('les boutons généraux du site ouvrent le modal et le formulaire recueille destination et période', () => {
   const script = read('quote-interactions.js');
   const page = read('index.html');
-  assert.match(page, /quote-interactions\.js\?v=20261111-vehicle-uid/);
-  assert.match(script, /public-quote-backdrop/);
-  assert.match(script, /@media\(max-width:560px\)/);
-  assert.match(script, /Le devis n’a pas pu être créé/);
+  assert.match(page, /id="hero-whatsapp"/);
+  assert.match(page, /id="footer-whatsapp"/);
+  assert.match(script, /window\.openQuoteRequest = \(\) => openQuoteRequest\(\)/);
+  assert.match(script, /public-quote-destination/);
+  assert.match(script, /public-quote-start-date/);
+  assert.match(script, /public-quote-end-date/);
+  assert.match(script, /create_public_quote/);
 });
 
-test('la fenêtre imprimable est ouverte avant l’appel asynchrone au RPC', () => {
+test('le client reçoit une référence et la promesse d’un lien PDF WhatsApp après traitement', () => {
   const script = read('quote-interactions.js');
-  assert.ok(script.indexOf("const printTab = window.open('', '_blank')") < script.indexOf("await window.rentCarSupabase.rpc('create_public_quote'"));
-  assert.match(script, /printQuote\(\{ \.\.\.payload, reference: row\.reference, vehicle, whatsappUrl \}, printTab\)/);
+  assert.match(script, /L’équipe Rent Car Service vous transmettra le lien de téléchargement PDF par WhatsApp après traitement/);
+  assert.match(script, /Envoyer ma demande/);
+});
+
+test('les demandes de devis et la création des liens restent réservées au super-administrateur', () => {
+  const migration = read('20261210_quote_requests_superadmin_rls.sql');
+  assert.match(migration, /USING \(public\.is_super_admin\(\)\)/);
+  assert.match(migration, /IF NOT public\.is_super_admin\(\) THEN/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.create_quote_access_link\(uuid\) TO authenticated/);
+});
+
+test('le lien public requiert un jeton long et le PDF est téléchargé côté client', () => {
+  const page = read('quote.html');
+  const script = read('quote-view.js');
+  assert.match(page, /noindex,nofollow/);
+  assert.match(script, /\^\[a-f0-9\]\{64\}\$/i);
+  assert.match(script, /get_public_quote_by_token/);
+  assert.match(script, /pdf\.save\(file\)/);
+});
+
+test('la migration réserve la création de liens au super-administrateur et protège les jetons par hash', () => {
+  const sql = read('20261210_quote_request_links.sql');
+  assert.match(sql, /extensions\.gen_random_bytes\(32\)/);
+  assert.match(sql, /extensions\.digest\(raw_token, 'sha256'\)/);
+  assert.match(sql, /profile\.role = 'super_admin'/);
+  assert.match(sql, /access_token_expires_at > now\(\)/);
 });

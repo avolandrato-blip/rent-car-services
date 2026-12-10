@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Votre demande de devis — Rent Car Service</title>
+  <link rel="stylesheet" href="style.css?v=20261210-quote-links">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <main class="container" style="max-width:820px;padding-top:48px;padding-bottom:48px">
+    <section class="booking-panel" aria-labelledby="quote-title">
+      <h1 id="quote-title">Votre demande de devis</h1>
+      <p id="quote-state" class="booking-result" role="status" aria-live="polite">Vérification du lien sécurisé…</p>
+      <div id="quote-content" hidden></div>
+      <button id="quote-download" class="btn btn-primary" type="button" hidden>Télécharger le PDF</button>
+      <p class="muted">Le lien est personnel et temporaire. Il expire après 14 jours.</p>
+    </section>
+  </main>
+  <script src="supabase.js"></script>
+  <script src="quote-view.js?v=20261210-secure-pdf"></script>
+</body>
+</html>

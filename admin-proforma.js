@@ -7,7 +7,7 @@
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
   };
-  const state = { vehicles: [], signature: '', loading: false, loaded: false };
+  const state = { vehicles: [], signature: '', loading: false, loaded: false, quotesLoading: false, quoteClickBound: false };
 
   function addRow() {
     const list = $('proforma-lines');
@@ -119,28 +119,111 @@
     printWindow.document.close();
   }
 
+  function normalizeWhatsAppNumber(value) {
+    const digits = String(value || '').replace(/\D/g, '');
+    if (!digits) return '';
+    return digits.startsWith('0') ? `261${digits.slice(1)}` : digits;
+  }
+
+  async function prepareQuoteMessage(id, button) {
+    const db = window.rentCarSupabase;
+    const popup = window.open('about:blank', '_blank');
+    if (!popup) {
+      alert('Autorisez les fenêtres pop-up pour ouvrir WhatsApp.');
+      return;
+    }
+    button.disabled = true;
+    try {
+      const result = await db.rpc('create_quote_access_link', { p_quote_id: id });
+      if (result.error) throw result.error;
+      const link = Array.isArray(result.data) ? result.data[0] : result.data;
+      if (!link?.access_token) throw new Error('Le lien sécurisé n’a pas été créé.');
+      const { data: request, error: requestError } = await db.from('quote_requests')
+        .select('reference,customer_name,whatsapp_phone')
+        .eq('id', id)
+        .single();
+      if (requestError) throw requestError;
+      const recipient = normalizeWhatsAppNumber(request.whatsapp_phone);
+      if (!recipient) throw new Error('Le numéro WhatsApp du client est invalide.');
+      const quoteUrl = new URL('quote.html', window.location.href);
+      quoteUrl.searchParams.set('token', link.access_token);
+      const message = `Bonjour ${request.customer_name}, voici votre devis ${request.reference} et le lien sécurisé de téléchargement PDF : ${quoteUrl.href} (valide 14 jours).`;
+      const update = await db.from('quote_requests').update({ whatsapp_status: 'prepared' }).eq('id', id);
+      if (update.error) console.warn('Statut WhatsApp non actualisé:', update.error.message);
+      popup.location.href = `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`;
+      await loadQuotes();
+    } catch (error) {
+      popup.close();
+      alert(`Préparation du message impossible : ${error.message || error}`);
+      button.disabled = false;
+    }
+  }
+
+  async function loadQuotes() {
+    const target = $('quotes-table');
+    const db = window.rentCarSupabase;
+    if (!target || !db || state.quotesLoading) return;
+    state.quotesLoading = true;
+    target.innerHTML = '<p class="muted">Chargement des demandes…</p>';
+    try {
+      const { data, error } = await db.from('quote_requests')
+        .select('id,reference,customer_name,whatsapp_phone,destination,zone,start_at,end_at,days,daily_rate,total_amount,status,whatsapp_status,access_token_expires_at,created_at,vehicles(name,make,model,uid)')
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      const rows = data || [];
+      if (!rows.length) {
+        target.innerHTML = '<div class="empty">Aucune demande de devis pour le moment.</div>';
+        return;
+      }
+      target.innerHTML = `<table class="table"><thead><tr><th>Demande</th><th>Véhicule / trajet</th><th>Période</th><th>Estimation</th><th>Lien WhatsApp</th></tr></thead><tbody>${rows.map(item => {
+        const vehicle = item.vehicles?.name || [item.vehicles?.make, item.vehicles?.model].filter(Boolean).join(' ') || '—';
+        const validUntil = item.access_token_expires_at ? new Date(item.access_token_expires_at) : null;
+        const activeLink = validUntil && validUntil > new Date();
+        const linkState = activeLink ? `Message préparé · lien valide jusqu’au ${validUntil.toLocaleDateString('fr-FR')}` : 'À préparer';
+        const total = item.total_amount == null ? 'Sur devis' : money(item.total_amount);
+        return `<tr><td><strong>${escapeHtml(item.reference)}</strong><br>${escapeHtml(item.customer_name || '—')}<br><small>${escapeHtml(item.whatsapp_phone || '—')}</small></td><td>${escapeHtml(vehicle)}<br><small>${escapeHtml(item.destination || '—')}</small></td><td>${dateTimeLabel(item.start_at)}<br>→ ${dateTimeLabel(item.end_at)}<br><small>${Number(item.days || 0)} jour(s)</small></td><td>${escapeHtml(total)}<br><small>${item.daily_rate == null ? 'Tarif à confirmer' : `${escapeHtml(money(item.daily_rate))} / jour`}</small></td><td><span>${escapeHtml(linkState)}</span><br><button type="button" class="btn outline" data-quote-whatsapp="${escapeHtml(item.id)}">${activeLink ? 'Renvoyer via WhatsApp' : 'Préparer le lien PDF'}</button><br><small>WhatsApp s’ouvre avec le message prérempli; confirmez l’envoi dans l’application.</small></td></tr>`;
+      }).join('')}</tbody></table>`;
+      if (!state.quoteClickBound) {
+        target.addEventListener('click', event => {
+          const button = event.target.closest('[data-quote-whatsapp]');
+          if (button) prepareQuoteMessage(button.dataset.quoteWhatsapp, button);
+        });
+        state.quoteClickBound = true;
+      }
+    } catch (error) {
+      target.innerHTML = `<div class="notice-error">Impossible de charger les demandes de devis : ${escapeHtml(error.message || error)}</div>`;
+    } finally {
+      state.quotesLoading = false;
+    }
+  }
+
   function init() {
     if (!$('proforma-lines')) return;
     $('proforma-add-line').addEventListener('click', addRow);
     $('proforma-form').addEventListener('submit', event => { event.preventDefault(); createProforma(); });
     $('proforma-issue-date').value = new Date().toISOString().slice(0, 10);
     $('proforma-reference').value = `PF-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    window.loadQuotes = loadQuotes;
     const db = window.rentCarSupabase;
     if (!db?.auth) {
       $('proforma-status').textContent = 'Connexion à la base de données indisponible.';
       return;
     }
     db.auth.getSession().then(({ data }) => {
-      if (data?.session) loadData();
+      if (data?.session) { loadData(); loadQuotes(); }
       else $('proforma-status').textContent = 'Connectez-vous à l’administration pour créer une facture proforma.';
     });
     db.auth.onAuthStateChange((_event, session) => {
       if (session && !state.loaded) loadData();
+      if (session) loadQuotes();
       if (!session) {
         state.loaded = false;
         state.signature = '';
         state.vehicles = [];
         $('proforma-status').textContent = 'Connectez-vous à l’administration pour créer une facture proforma.';
+        const table = $('quotes-table');
+        if (table) table.innerHTML = '<p class="muted">Connectez-vous à l’administration pour afficher les demandes.</p>';
       }
     });
   }
