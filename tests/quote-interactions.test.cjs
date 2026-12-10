@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const vm = require('node:vm');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -53,4 +54,60 @@ test('la migration réserve la création de liens au super-administrateur et pro
   assert.match(sql, /extensions\.digest\(raw_token, 'sha256'\)/);
   assert.match(sql, /profile\.role = 'super_admin'/);
   assert.match(sql, /access_token_expires_at > now\(\)/);
+});
+
+test('le modal récupère les véhicules si bookingFleets est encore vide au clic', () => {
+  const modal = read('quote-interactions.js');
+  const page = read('script.js');
+  assert.match(modal, /\[window\.bookingFleets, window\.publicCars\]\.find\(candidate => Array\.isArray\(candidate\) && candidate\.length\)/);
+  assert.match(modal, /async function loadVehicles\(\)/);
+  assert.match(modal, /from\('public_fleet_vehicles'\)[\s\S]*?eq\('status', 'available'\)/);
+  assert.match(modal, /Impossible d’être chargée|ne peut pas être chargée/);
+  assert.match(page, /window\.publicCars = publicCars/);
+  assert.match(modal, /vehicle\.status === 'available'/);
+});
+
+test('le clic au démarrage charge la vue publique quand les deux catalogues client sont vides', async () => {
+  let modalHtml = '';
+  const elements = new Map();
+  const styles = new Map();
+  const element = () => ({ value: '', textContent: '', hidden: false, addEventListener() {}, focus() {}, remove() {} });
+  const document = {
+    head: { appendChild(style) { styles.set(style.id, style); } },
+    body: { insertAdjacentHTML(_position, html) { modalHtml = html; } },
+    createElement() { return { id: '', textContent: '' }; },
+    getElementById(id) {
+      if (styles.has(id)) return styles.get(id);
+      if (!modalHtml) return null;
+      if (!elements.has(id)) elements.set(id, element());
+      return elements.get(id);
+    },
+    addEventListener() {}
+  };
+  const requested = { table: null, filter: null };
+  const vehicle = { id: 'vehicle-1', name: 'CAPTIVA', uid: 4, status: 'available' };
+  const query = {
+    select() { return this; },
+    eq(column, value) { requested.filter = [column, value]; return this; },
+    order() { return this; },
+    limit() { return Promise.resolve({ data: [vehicle], error: null }); }
+  };
+  const window = {
+    bookingFleets: [],
+    rentCarSupabase: { from(table) { requested.table = table; return query; } }
+  };
+  const alerts = [];
+  vm.runInNewContext(read('quote-interactions.js'), {
+    window,
+    document,
+    alert: message => alerts.push(message),
+    console: { error() {} }
+  });
+
+  await window.openQuoteRequest();
+
+  assert.equal(requested.table, 'public_fleet_vehicles');
+  assert.deepEqual(requested.filter, ['status', 'available']);
+  assert.match(modalHtml, /CAPTIVA/);
+  assert.deepEqual(alerts, []);
 });

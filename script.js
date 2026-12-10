@@ -275,6 +275,7 @@ async function loadCars() {
         } catch (error) { console.warn('Chargement distant des voitures impossible.', error); }
     }
     publicCars = window.RentCarFleet ? window.RentCarFleet.individualFleetVehicles(normalized) : normalized;
+    window.publicCars = publicCars;
     const source = publicCars.map(group => group.vehicle || group);
     const transmissions = [...new Set(source.map(c => c.transmission).filter(v => v && v !== '—'))].sort();
     const seats = [...new Set(source.map(c => c.seats ?? c.places).filter(v => v && v !== '—'))].sort((a,b) => Number(a)-Number(b));

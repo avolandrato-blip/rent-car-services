@@ -2,16 +2,43 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
   const zoneLabel = zone => zone === 'under_150' ? 'Province jusqu’à 150 km de Tana' : zone === 'over_150' ? 'Province au-delà de 150 km de Tana' : 'Tana et environs';
 
+  let quoteVehicleLoadPromise = null;
+  let quoteVehiclesFallback = [];
+
   function vehicles() {
-    const groups = window.bookingFleets || window.publicCars || [];
+    const groups = [window.bookingFleets, window.publicCars].find(candidate => Array.isArray(candidate) && candidate.length) || [];
     const all = [];
     for (const item of groups) {
       const candidates = Array.isArray(item?.units) ? item.units : [item?.vehicle || item];
       for (const vehicle of candidates) {
-        if (vehicle?.id && !all.some(existing => existing.id === vehicle.id)) all.push(vehicle);
+        if (vehicle?.id && (!vehicle.status || vehicle.status === 'available') && !all.some(existing => existing.id === vehicle.id)) all.push(vehicle);
       }
     }
+    for (const vehicle of quoteVehiclesFallback) {
+      if (vehicle?.id && (!vehicle.status || vehicle.status === 'available') && !all.some(existing => existing.id === vehicle.id)) all.push(vehicle);
+    }
     return all;
+  }
+
+  async function loadVehicles() {
+    const current = vehicles();
+    if (current.length) return current;
+    if (!window.rentCarSupabase) throw new Error('Supabase indisponible');
+    if (!quoteVehicleLoadPromise) {
+      quoteVehicleLoadPromise = window.rentCarSupabase
+        .from('public_fleet_vehicles')
+        .select('id,uid,name,make,model,price_per_day,price_12h,price_24h,province_under_150_mode,province_under_150_price,province_over_150_mode,province_over_150_price,status')
+        .eq('status', 'available')
+        .order('name')
+        .limit(1000)
+        .then(({ data, error }) => {
+          if (error) throw error;
+          quoteVehiclesFallback = (data || []).filter(vehicle => vehicle?.id);
+        })
+        .finally(() => { quoteVehicleLoadPromise = null; });
+    }
+    await quoteVehicleLoadPromise;
+    return vehicles();
   }
 
   function findVehicle(id) {
@@ -50,15 +77,22 @@
     document.head.appendChild(style);
   }
 
-  function openQuoteRequest(preselectedId = '') {
-    const allVehicles = vehicles();
-    const selected = preselectedId ? findVehicle(preselectedId) : null;
+  async function openQuoteRequest(preselectedId = '') {
+    let allVehicles;
+    try {
+      allVehicles = await loadVehicles();
+    } catch (error) {
+      console.error('Quote vehicle list failed to load:', error);
+      alert('La liste des véhicules ne peut pas être chargée pour le moment. Réessayez ou contactez-nous par WhatsApp.');
+      return;
+    }
+    const selected = preselectedId ? allVehicles.find(vehicle => vehicle.id === preselectedId) || null : null;
     if (preselectedId && !selected) {
       alert('Impossible de retrouver ce véhicule. Actualisez la page puis réessayez.');
       return;
     }
     if (!allVehicles.length) {
-      alert('Aucun véhicule n’est disponible pour une demande de devis. Réessayez plus tard ou contactez-nous par WhatsApp.');
+      alert('Aucun véhicule n’est actuellement disponible pour une demande de devis. Réessayez plus tard ou contactez-nous par WhatsApp.');
       return;
     }
 
