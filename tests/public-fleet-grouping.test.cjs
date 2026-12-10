@@ -45,7 +45,7 @@ test('le catalogue rend les voitures si le filtre transmission est absent', () =
   assert.match(read('index.html'), /id="fleet-driver-mode"/);
   assert.doesNotMatch(script, /\btransmission === 'all'/);
   assert.match(script, /fleet-sort','fleet-transmission'/);
-  assert.match(read('index.html'), /script\.js\?v=20261124-vehicle-filter-transmission-driver/);
+  assert.match(read('index.html'), /script\.js\?v=20261210-quote-vehicle-loading-fix/);
 });
 
 test('les réservations et disponibilités portent sur une seule unité physique par UID', () => {

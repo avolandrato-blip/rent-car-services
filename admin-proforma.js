@@ -164,10 +164,10 @@
     const db = window.rentCarSupabase;
     if (!target || !db || state.quotesLoading) return;
     state.quotesLoading = true;
-    target.innerHTML = '<p class="muted">Chargement des demandes…</p>';
-    try {
-      const { data, error } = await db.from('quote_requests')
-        .select('id,reference,customer_name,whatsapp_phone,destination,zone,start_at,end_at,days,daily_rate,total_amount,status,whatsapp_status,access_token_expires_at,created_at,vehicles(name,make,model,uid)')
+      target.innerHTML = '<p class="muted">Chargement des demandes…</p>';
+      try {
+        const { data, error } = await db.from('quote_requests')
+        .select('id,reference,customer_name,whatsapp_phone,destination,zone,start_at,end_at,days,daily_rate,total_amount,items,status,whatsapp_status,access_token_expires_at,created_at,vehicles(name,make,model,uid)')
         .order('created_at', { ascending: false })
         .limit(200);
       if (error) throw error;
@@ -177,12 +177,24 @@
         return;
       }
       target.innerHTML = `<table class="table"><thead><tr><th>Demande</th><th>Véhicule / trajet</th><th>Période</th><th>Estimation</th><th>Lien WhatsApp</th></tr></thead><tbody>${rows.map(item => {
-        const vehicle = item.vehicles?.name || [item.vehicles?.make, item.vehicles?.model].filter(Boolean).join(' ') || '—';
+        const items = Array.isArray(item.items) && item.items.length ? item.items : [{ vehicle_name: item.vehicles?.name || [item.vehicles?.make, item.vehicles?.model].filter(Boolean).join(' ') || '—', vehicle_uid: item.vehicles?.uid, start_at: item.start_at, end_at: item.end_at, days: item.days, daily_rate: item.daily_rate, total_amount: item.total_amount }];
+        const vehicleDetails = items.map((line, index) => {
+          const label = line.vehicle_name || [line.vehicle_make, line.vehicle_model].filter(Boolean).join(' ') || 'Véhicule';
+          const uid = line.vehicle_uid == null ? '' : ` · UID-${String(line.vehicle_uid).padStart(6, '0')}`;
+          return `${index + 1}. ${escapeHtml(label + uid)}`;
+        }).join('<br>');
+        const periodDetails = items.map((line, index) => `${index + 1}. ${escapeHtml(dateTimeLabel(line.start_at))} → ${escapeHtml(dateTimeLabel(line.end_at))} <small>(${Number(line.days || 0)} jour(s))</small>`).join('<br>');
+        const linePrices = items.map((line, index) => {
+          const label = line.vehicle_name || [line.vehicle_make, line.vehicle_model].filter(Boolean).join(' ') || `Ligne ${index + 1}`;
+          const rate = line.daily_rate == null ? 'Tarif à confirmer' : `${money(line.daily_rate)} / jour`;
+          const amount = line.total_amount == null ? 'Sur devis' : money(line.total_amount);
+          return `<small>${escapeHtml(label)} : ${escapeHtml(rate)} · ${escapeHtml(amount)}</small>`;
+        }).join('<br>');
         const validUntil = item.access_token_expires_at ? new Date(item.access_token_expires_at) : null;
         const activeLink = validUntil && validUntil > new Date();
         const linkState = activeLink ? `Message préparé · lien valide jusqu’au ${validUntil.toLocaleDateString('fr-FR')}` : 'À préparer';
         const total = item.total_amount == null ? 'Sur devis' : money(item.total_amount);
-        return `<tr><td><strong>${escapeHtml(item.reference)}</strong><br>${escapeHtml(item.customer_name || '—')}<br><small>${escapeHtml(item.whatsapp_phone || '—')}</small></td><td>${escapeHtml(vehicle)}<br><small>${escapeHtml(item.destination || '—')}</small></td><td>${dateTimeLabel(item.start_at)}<br>→ ${dateTimeLabel(item.end_at)}<br><small>${Number(item.days || 0)} jour(s)</small></td><td>${escapeHtml(total)}<br><small>${item.daily_rate == null ? 'Tarif à confirmer' : `${escapeHtml(money(item.daily_rate))} / jour`}</small></td><td><span>${escapeHtml(linkState)}</span><br><button type="button" class="btn outline" data-quote-whatsapp="${escapeHtml(item.id)}">${activeLink ? 'Renvoyer via WhatsApp' : 'Préparer le lien PDF'}</button><br><small>WhatsApp s’ouvre avec le message prérempli; confirmez l’envoi dans l’application.</small></td></tr>`;
+        return `<tr><td><strong>${escapeHtml(item.reference)}</strong><br>${escapeHtml(item.customer_name || '—')}<br><small>${escapeHtml(item.whatsapp_phone || '—')}</small></td><td>${vehicleDetails}<br><small>Destination : ${escapeHtml(item.destination || '—')}</small></td><td>${periodDetails}<br><small>Total : ${Number(item.days || 0)} jour(s)-véhicule</small></td><td>${escapeHtml(total)}<br>${linePrices}</td><td><span>${escapeHtml(linkState)}</span><br><button type="button" class="btn outline" data-quote-whatsapp="${escapeHtml(item.id)}">${activeLink ? 'Renvoyer via WhatsApp' : 'Préparer le lien PDF'}</button><br><small>WhatsApp s’ouvre avec le message prérempli; confirmez l’envoi dans l’application.</small></td></tr>`;
       }).join('')}</tbody></table>`;
       if (!state.quoteClickBound) {
         target.addEventListener('click', event => {
