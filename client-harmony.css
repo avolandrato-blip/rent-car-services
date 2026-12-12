@@ -259,7 +259,7 @@ body[data-theme="royal-night"] .ad-slot > a, body[data-theme="royal-night"] .ad-
 .partner-trust-strip { justify-content: flex-start; padding: 14px 42px; background: #fff; border-bottom: 1px solid #dce4ec; }
 .partner-trust-strip span { color: #173653; font-size: .8rem; }
 .partner-trust-strip i { color: #e5ac11; }
-.partner-modal-body { display: grid; grid-template-columns: minmax(0, 1fr) 255px; gap: 26px; padding: 28px 34px 34px; }
+.partner-modal-body { display: grid; grid-template-columns: minmax(0, 1fr) 255px; gap: 26px; padding: 28px 34px 34px; max-height: min(calc(92vh - 240px), 660px); overflow-y: auto; }
 .partner-modal #partner-request-form { padding: 0; }
 .partner-modal .partner-form-fields { padding: 0; }
 .partner-modal .partner-form-fields > p { margin-bottom: 16px; border-left-color: #f4bf18; background: #fff8de; color: #344b64; }
@@ -279,8 +279,20 @@ body[data-theme="royal-night"] .ad-slot > a, body[data-theme="royal-night"] .ad-
 .partner-modal-sidecard ul { align-self: stretch; display: grid; gap: 15px; margin: 0; padding: 0; list-style: none; text-align: left; }
 .partner-modal-sidecard li { display: flex; gap: 10px; align-items: flex-start; font-size: .82rem; line-height: 1.35; }
 .partner-modal-sidecard li i { flex: 0 0 auto; color: #f7c62f; margin-top: 2px; }
-@media (max-width: 760px) { .partner-modal { max-height: 94vh; border-radius: 20px; } .partner-modal-header { min-height: 0; padding: 25px 22px 22px; } .partner-trust-strip { padding: 12px 22px; gap: 9px 16px; } .partner-modal-body { grid-template-columns: 1fr; gap: 18px; padding: 22px 20px 24px; overflow-y: auto; } .partner-modal-sidecard { min-height: 0; padding: 22px; } .partner-modal-sidecard ul { grid-template-columns: repeat(3,1fr); gap: 10px; } .partner-modal-sidecard li { font-size: .72rem; flex-direction: column; gap: 5px; } }
-@media (max-width: 500px) { .partner-trust-strip { display: grid; grid-template-columns: 1fr 1fr; } .partner-modal .form-grid, .partner-modal .partner-form-fields { grid-template-columns: 1fr; } .partner-modal-sidecard ul { grid-template-columns: 1fr; } .partner-modal-sidecard li { flex-direction: row; font-size: .78rem; } .partner-modal #partner-request-form button[type=submit] { width: 100%; min-width: 0; } }
+.partner-vehicles-list { display: grid; gap: 16px; }
+.partner-vehicle-entry { padding: 18px; border: 1px solid #d4dee8; border-radius: 18px; background: #fff; box-shadow: 0 8px 22px rgba(15,45,70,.07); }
+.partner-vehicle-entry-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.partner-vehicle-entry-head h3, .partner-rate-fields h4 { margin: 0; color: #12304b; font-size: 1rem; }
+.partner-vehicle-grid, .partner-rate-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 12px; }
+.partner-rate-fields { grid-column: 1 / -1; padding-top: 14px; border-top: 1px solid #e2e9ef; }
+.partner-rate-fields > p { margin: 5px 0 12px; color: #53677b; font-size: .82rem; line-height: 1.45; }
+.partner-modal .field select { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid #d2dbe5; border-radius: 11px; background: #fff; color: #122943; }
+.partner-modal .field input { padding-left: 12px; }
+.partner-modal .partner-vehicle-entry .field label > i { display: none; }
+.partner-remove-vehicle[hidden] { display: none; }
+.partner-modal button:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 760px) { .partner-modal { max-height: 94vh; border-radius: 20px; } .partner-modal-header { min-height: 0; padding: 25px 22px 22px; } .partner-trust-strip { padding: 12px 22px; gap: 9px 16px; } .partner-modal-body { grid-template-columns: 1fr; gap: 18px; padding: 22px 20px 24px; max-height: calc(94vh - 190px); overflow-y: auto; } .partner-modal-sidecard { min-height: 0; padding: 22px; } .partner-modal-sidecard ul { grid-template-columns: repeat(3,1fr); gap: 10px; } .partner-modal-sidecard li { font-size: .72rem; flex-direction: column; gap: 5px; } }
+@media (max-width: 500px) { .partner-trust-strip { display: grid; grid-template-columns: 1fr 1fr; } .partner-modal .form-grid, .partner-modal .partner-form-fields, .partner-vehicle-grid, .partner-rate-grid { grid-template-columns: 1fr; } .partner-modal-sidecard ul { grid-template-columns: 1fr; } .partner-modal-sidecard li { flex-direction: row; font-size: .78rem; } .partner-modal #partner-request-form button[type=submit] { width: 100%; min-width: 0; } .partner-vehicle-entry { padding: 14px; } }
 
 /* Actions de réservation visibles dès le premier écran. */
 .hero-btns { justify-content: center; margin-top: 24px; }

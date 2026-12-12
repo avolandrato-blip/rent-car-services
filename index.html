@@ -12,7 +12,7 @@
     <title>Rent Car Service | Location de voiture à Antananarivo</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=20261126-condition-contrast-v2"><link rel="stylesheet" href="client-harmony.css?v=20261110-3d-buttons-hero-cta">
+    <link rel="stylesheet" href="style.css?v=20261126-condition-contrast-v2"><link rel="stylesheet" href="client-harmony.css?v=20261212-partner-pricing-form">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="reviews.css?v=20261109-reviews-3">
   <link rel="stylesheet" href="theme-system.css?v=20261124-footer-nav-button-text-v1">
@@ -247,12 +247,10 @@
             <form id="partner-request-form" class="form-grid">
                 <input id="partner-request-type" type="hidden">
                 <div id="vehicle-owner-fields" class="partner-form-fields">
-                    <p class="muted">Décrivez votre véhicule et laissez-nous vos coordonnées. Après étude, nous vous recontacterons.</p>
-                    <div class="field"><label><i class="fas fa-car"></i> Marque *<input id="partner-make" required></label></div>
-                    <div class="field"><label><i class="fas fa-car-side"></i> Modèle *<input id="partner-model" required></label></div>
-                    <div class="field"><label><i class="fas fa-users"></i> Nombre de places *<input id="partner-seats" type="number" min="1" required></label></div>
-                    <div class="field"><label><i class="fas fa-gears"></i> Transmission *<input id="partner-transmission" required></label></div>
-                    <div class="field"><label><i class="fas fa-gas-pump"></i> Carburant *<input id="partner-fuel" required></label></div>
+                    <p class="muted">Ajoutez votre ou vos véhicules et indiquez vos tarifs proposés. Pour le mode par réservation, le prix client ajoutera 30 000 Ar par jour; en mode mensuel, le prix client restera votre tarif proposé. Le choix du mode et les vérifications seront confirmés avec l’administration.</p>
+                    <div class="field"><label for="partner-duration"><i class="fas fa-calendar-days"></i> Durée souhaitée du contrat *<select id="partner-duration" required><option value="3">3 mois</option><option value="6">6 mois</option><option value="12">12 mois</option><option value="24">24 mois</option></select></label></div>
+                    <div id="partner-vehicles-list" class="partner-vehicles-list field full"></div>
+                    <div class="field full"><button id="partner-add-vehicle" type="button" class="btn btn-outline">+ Ajouter un véhicule (maximum 5)</button></div>
                 </div>
                 <div id="business-quote-fields" class="partner-form-fields hidden">
                     <p class="muted">Indiquez le besoin de votre entreprise pour recevoir une proposition personnalisée.</p>
@@ -326,7 +324,7 @@
     <script src="booking-periods.js?v=20261115-multi-period-documents"></script>
 <script src="script.js?v=20261210-quote-vehicle-loading-fix"></script><script src="client-signature.js?v=20261114-signature-modal-panel-fix"></script><script src="quote.js?v=20261008-1"></script><script src="quote-interactions.js?v=20261210-multi-quote-items"></script>
     <script src="enhancements.js?v=20261119-client-submit-feedback-v1"></script>
-    <script src="partner-requests.js?v=20261108-partner-modal"></script>
+    <script src="partner-requests.js?v=20261212-p2p-prices-rpc"></script>
     <script src="client-invoice-link.js?v=20261027-invoice-redirect-fix"></script>
     <script src="morning-changes.js?v=20261009-1"></script>
     <script src="chauffeurs.js?v=20260928-1"></script>
