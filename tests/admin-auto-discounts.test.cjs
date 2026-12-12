@@ -43,6 +43,16 @@ function publicQuoteFunction() {
   return context.calculate;
 }
 
+function publicPromoFunctions() {
+  const source = read('script.js');
+  const start = source.indexOf('function promoEligibility(quote)');
+  const end = source.indexOf('function setClientTheme', start);
+  assert.ok(start >= 0 && end > start, 'éligibilité promo publique identifiée');
+  const context = {};
+  vm.runInNewContext(`let activePromo = null; ${source.slice(start, end)}; globalThis.checkPromo = promoEligibility; globalThis.setPromo = value => { activePromo = value; };`, context);
+  return { checkPromo: context.checkPromo, setPromo: context.setPromo };
+}
+
 test('le calcul admin reprend le calcul client et les seuils des remises de durée', () => {
   const office = officePricing();
   const publicQuote = publicQuoteFunction();
@@ -103,4 +113,40 @@ test('la réservation bureau persiste le palier et le tarif nécessaires au dét
   assert.match(source, /daily_rate:\s*quote\.rate12[\s\S]*rate_12h:\s*quote\.rate12[\s\S]*distance_band:\s*'0_30'/);
   assert.match(source, /promo_discount:\s*discount/);
   assert.match(source, /− remise automatique de durée/);
+});
+
+test('la majoration partenaire reste entière après les remises automatiques et les promos percent ou forfait', () => {
+  const quotePublic = publicQuoteFunction();
+  const promo = publicPromoFunctions();
+  const start = new Date('2026-11-01T07:00:00');
+  const end = new Date(start.getTime() + 5 * 24 * 60 * 60 * 1000);
+  const quote = quotePublic({
+    price_12h: 130000,
+    price_24h: 180000,
+    price_per_day: 130000,
+    driver_mode: 'without_driver',
+    driver_fee: 30000,
+    partner_daily_surcharge: 30000
+  }, start.toISOString(), end.toISOString(), 'day');
+
+  assert.equal(quote.rentalBaseAmount, 485000, 'la remise automatique s’applique au tarif de base');
+  assert.equal(quote.partnerSurcharge, 150000);
+  assert.equal(quote.rentalAmount, 635000);
+  promo.setPromo({ code: 'POURCENT', discount_type: 'percent', discount_value: 10 });
+  assert.equal(promo.checkPromo(quote).discount, 48500);
+  promo.setPromo({ code: 'FIXE', discount_type: 'amount', discount_value: 600000 });
+  assert.equal(promo.checkPromo(quote).discount, 485000, 'la remise fixe est plafonnée au tarif de base');
+  assert.equal(quote.rentalAmount - promo.checkPromo(quote).discount, 150000, 'la majoration quotidienne subsiste après promo fixe');
+});
+
+test('le mode mensuel conserve le tarif publié sans majoration journalière distincte', () => {
+  const quotePublic = publicQuoteFunction();
+  const promo = publicPromoFunctions();
+  const start = new Date('2026-11-01T07:00:00');
+  const end = new Date(start.getTime() + 5 * 24 * 60 * 60 * 1000);
+  const quote = quotePublic({ price_12h: 100000, price_24h: 150000, price_per_day: 100000, partner_daily_surcharge: 0 }, start.toISOString(), end.toISOString(), 'day');
+  promo.setPromo({ code: 'MENSUEL', discount_type: 'percent', discount_value: 10 });
+  assert.equal(quote.rentalAmount, 485000);
+  assert.equal(quote.partnerSurcharge, 0);
+  assert.equal(promo.checkPromo(quote).discount, 48500, 'les règles promo usuelles restent inchangées');
 });

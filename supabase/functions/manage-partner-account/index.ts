@@ -44,6 +44,77 @@ function constantTimeEqual(left: string, right: string): boolean {
   return difference === 0;
 }
 
+type JsonRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is JsonRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function firstValue(...values: unknown[]): unknown {
+  return values.find(value => value !== undefined && value !== null && value !== "");
+}
+
+function requiredText(value: unknown, label: string, min = 1, max = 500): string {
+  const text = String(value ?? "").trim().replace(/\s+/g, " ");
+  if (text.length < min || text.length > max) throw new Error(`${label} est obligatoire ou invalide.`);
+  return text;
+}
+
+function optionalRate(value: unknown, label: string, required = false): number | null {
+  if (value === undefined || value === null || value === "") {
+    if (required) throw new Error(`${label} est obligatoire.`);
+    return null;
+  }
+  const rate = Number(value);
+  if (!Number.isFinite(rate) || rate < 0) throw new Error(`${label} doit être un montant positif ou nul.`);
+  return rate;
+}
+
+function contractEndDate(startDate: string, months: number): string {
+  const [year, month, day] = startDate.split("-").map(Number);
+  const firstOfTargetMonth = new Date(Date.UTC(year, month - 1 + months, 1));
+  const targetYear = firstOfTargetMonth.getUTCFullYear();
+  const targetMonth = firstOfTargetMonth.getUTCMonth();
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const anniversary = new Date(Date.UTC(targetYear, targetMonth, Math.min(day, lastDay)));
+  anniversary.setUTCDate(anniversary.getUTCDate() - 1);
+  return anniversary.toISOString().slice(0, 10);
+}
+
+function normalizedVehicleRates(vehicle: JsonRecord, mode: string) {
+  const input = isRecord(vehicle.rates) ? vehicle.rates : vehicle;
+  const pick = (...keys: string[]) => firstValue(...keys.map(key => input[key]));
+  const rate12 = optionalRate(pick("partner_price_12h", "rate_12h", "price_12h", "12h"), "Tarif partenaire 12 h", true)!;
+  const rate24 = optionalRate(pick("partner_price_24h", "rate_24h", "price_24h", "24h"), "Tarif partenaire 24 h", true)!;
+  const daily = optionalRate(pick("partner_price_per_day", "rate_per_day", "price_per_day", "day"), "Tarif partenaire journalier", true)!;
+  const band30 = optionalRate(pick("partner_price_30_100_per_day", "rate_30_100_per_day", "price_30_100_per_day", "30_100"), "Tarif partenaire 30–100 km", true)!;
+  const band100 = optionalRate(pick("partner_price_100_200_per_day", "rate_100_200_per_day", "price_100_200_per_day", "100_200"), "Tarif partenaire 100–200 km", true)!;
+  const band200 = optionalRate(pick("partner_price_over_200_per_day", "rate_over_200_per_day", "price_over_200_per_day", "over_200"), "Tarif partenaire au-delà de 200 km", true)!;
+  const driver = optionalRate(pick("partner_price_driver_per_day", "driver_fee", "extra_driver_fee", "driver"), "Tarif partenaire chauffeur", true)!;
+  const delivery = optionalRate(pick("partner_price_delivery", "delivery_fee", "delivery"), "Tarif partenaire livraison", true)!;
+  const recovery = optionalRate(pick("partner_price_recovery", "recovery_fee", "recovery"), "Tarif partenaire récupération", true)!;
+  const clientRentalRate = (rate: number | null) => rate === null ? null : rate + (mode === "per_booking" ? 30000 : 0);
+  return {
+    privateRates: {
+      rate_12h: rate12, rate_24h: rate24, rate_per_day: daily,
+      rate_30_100_per_day: band30, rate_100_200_per_day: band100, rate_over_200_per_day: band200,
+      driver_fee: driver, extra_driver_fee: driver, delivery_fee: delivery, recovery_fee: recovery,
+    },
+    clientRates: {
+      price_12h: clientRentalRate(rate12),
+      price_24h: clientRentalRate(rate24),
+      price_per_day: clientRentalRate(daily ?? rate12),
+      price_30_100_per_day: clientRentalRate(band30),
+      price_100_200_per_day: clientRentalRate(band100),
+      price_over_200_per_day: clientRentalRate(band200),
+      driver_fee: driver,
+      extra_driver_fee: driver,
+      delivery_fee: delivery,
+      recovery_fee: recovery,
+    },
+  };
+}
+
 Deno.serve(async req => {
   const origin = req.headers.get("origin") || "";
   const isAllowedOrigin = ALLOWED_ORIGINS.has(origin);
@@ -129,63 +200,148 @@ Deno.serve(async req => {
   const { data: isSuperAdmin, error: roleError } = await caller.rpc("is_super_admin");
   if (roleError || isSuperAdmin !== true) return json({ error: "Accès réservé au super-admin." }, 403);
 
-  if (body.action === "create") {
-    const firstName = String(body.first_name || "").trim().replace(/\s+/g, " ");
-    const base = slugName(firstName);
-    const accessEndsOn = body.access_ends_on == null || body.access_ends_on === "" ? null : body.access_ends_on;
-    if (firstName.length < 2 || firstName.length > 80 || !base || (accessEndsOn !== null && (!validDate(accessEndsOn) || accessEndsOn < todayInMadagascar()))) {
-      return json({ error: "Saisissez un prénom valide et, si besoin, une date de fin au moins égale à aujourd’hui (heure de Madagascar)." }, 400);
-    }
+  if (body.action === "approve_partner_request") {
+    const requestId = String(body.request_id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(requestId)) return json({ error: "Identifiant de candidature invalide." }, 400);
+    const { data: request, error: requestError } = await service.from("partner_requests")
+      .select("id,request_type,payload,review_data,status")
+      .eq("id", requestId).maybeSingle();
+    if (requestError || !request) return json({ error: "Candidature introuvable." }, 404);
+    if (!(["pending", "contacted"].includes(request.status))) return json({ error: "Seules les candidatures en attente ou contactées peuvent être acceptées." }, 409);
+    if (request.request_type !== "vehicle_owner") return json({ error: "Seules les candidatures P2P peuvent créer un compte partenaire." }, 400);
 
-    const loginBase = `P_${base}`;
-    const isRijaniaina = base === "rijaniaina" || base === "rija.niaina";
-    const { data: profiles, error: lookupError } = await service.from("account_profiles")
-      .select("login_name").eq("role", "partner").not("login_name", "is", null).limit(1000);
-    if (lookupError) return json({ error: "Impossible de vérifier les identifiants existants." }, 500);
-    const used = new Set((profiles || []).map(row => String(row.login_name || "").toLowerCase()));
-    let loginName = loginBase;
-    let suffix = 2;
-    while (used.has(loginName.toLowerCase())) loginName = `${loginBase}${suffix++}`;
+    let createdUserId: string | null = null;
+    let profileCreated = false;
+    const createdVehicleIds: string[] = [];
+    const rollback = async () => {
+      if (createdVehicleIds.length) await service.from("vehicles").delete().in("id", createdVehicleIds);
+      if (createdUserId) {
+        await service.from("partner_vehicle_rates").delete().eq("partner_user_id", createdUserId);
+        await service.from("partner_initial_credentials").delete().eq("user_id", createdUserId);
+        if (profileCreated) await service.from("account_profiles").delete().eq("user_id", createdUserId);
+        await service.auth.admin.deleteUser(createdUserId);
+      }
+    };
 
-    const email = `${loginName}@partner.rent-car-service.local`;
-    const initialPassword = randomPassword();
-    const { data: created, error: createError } = await service.auth.admin.createUser({
-      email,
-      password: initialPassword,
-      email_confirm: true,
-      user_metadata: { role: "partner", login_name: loginName, display_name: firstName },
-    });
-    if (createError || !created.user) return json({ error: createError?.message || "Création du compte impossible." }, 400);
+    try {
+      const storedPayload = isRecord(request.payload) ? request.payload : {};
+      const payload = isRecord(storedPayload.payload) ? storedPayload.payload : storedPayload;
+      const review = isRecord(body.review_data) ? body.review_data : isRecord(request.review_data) ? request.review_data : {};
+      const applicantName = requiredText(firstValue(review.contact_name, payload.contact_name), "Nom du partenaire", 2, 120);
+      const cin = requiredText(firstValue(review.cin, review.partner_cin), "CIN", 3, 80);
+      const address = requiredText(firstValue(review.address, review.business_address), "Adresse", 4, 500);
+      const contact1 = requiredText(firstValue(review.contact_1, review.phone_1), "Premier contact", 5, 32);
+      const contact2 = requiredText(firstValue(review.contact_2, review.phone_2), "Second contact", 5, 32);
+      const startDate = firstValue(review.contract_start_date, review.start_date);
+      if (!validDate(startDate)) throw new Error("Date de début du contrat invalide.");
+      const duration = Number(firstValue(payload.duration_months, payload.contract_duration_months));
+      if (![3, 6, 12, 24].includes(duration)) throw new Error("La durée doit être de 3, 6, 12 ou 24 mois.");
+      const compensationMode = String(review.compensation_mode || "");
+      if (!["per_booking", "monthly"].includes(compensationMode)) throw new Error("Mode de rémunération invalide.");
+      const declaredVehicles = Array.isArray(payload.vehicles) ? payload.vehicles : [];
+      const reviewedVehicles = Array.isArray(review.vehicles) ? review.vehicles : [];
+      if (declaredVehicles.length < 1 || declaredVehicles.length > 5) throw new Error("La demande doit contenir de 1 à 5 véhicules.");
+      const declaredGps = declaredVehicles.every(item => isRecord(item) && item.gps_installed === true);
+      const verifiedGps = declaredVehicles.every((_, index) =>
+        isRecord(reviewedVehicles[index]) && reviewedVehicles[index].gps_verified === true
+        || Array.isArray(review.gps_verified) && review.gps_verified[index] === true
+      );
+      if (!declaredGps || !verifiedGps) throw new Error("Chaque véhicule doit être déclaré équipé d’un GPS et vérifié par le super-admin.");
 
-    const { error: profileError } = await service.from("account_profiles").insert({
-      user_id: created.user.id,
-      email,
-      role: "partner",
-      login_name: loginName,
-      display_name: firstName,
-      is_active: true,
-      access_ends_on: accessEndsOn,
-      must_change_password: true,
-      created_by: authData.user.id,
-      ...(isRijaniaina ? {
-        business_name: "RAKOTOARISOA RIJA NIAINA",
-        business_address: "SIAE 33 Ambodifilao Antananarivo",
-        business_phone: "0388552432",
-        business_legal_id: "NIF : 5012357932 · STAT : 70209 11 2025 0 06328",
-        partner_contract_template_key: "rijaniaina_v1",
-      } : {}),
-    });
-    if (profileError) {
-      await service.auth.admin.deleteUser(created.user.id);
-      return json({ error: "Création du profil impossible; la tentative de compte a été annulée." }, 500);
+      const accessEndsOn = contractEndDate(startDate, duration);
+      const whatsapp = String(firstValue(review.whatsapp, review.whatsapp_phone, payload.whatsapp_phone, contact1));
+      const monthlyFee = optionalRate(firstValue(review.monthly_fee, review.partner_monthly_fee, 150000), "Forfait mensuel")!;
+      const base = slugName(applicantName);
+      if (!base) throw new Error("Le nom ne permet pas de générer un login partenaire.");
+      const loginBase = `P_${base}`;
+      const { data: profiles, error: lookupError } = await service.from("account_profiles")
+        .select("login_name").not("login_name", "is", null).limit(5000);
+      if (lookupError) throw new Error("Impossible de vérifier les identifiants existants.");
+      const used = new Set((profiles || []).map(row => String(row.login_name || "").toLowerCase()));
+      let loginName = loginBase;
+      let suffix = 2;
+      while (used.has(loginName.toLowerCase())) loginName = `${loginBase}${suffix++}`;
+
+      const email = `${loginName}@partner.rent-car-service.local`;
+      const initialPassword = randomPassword();
+      const { data: created, error: authCreateError } = await service.auth.admin.createUser({
+        email, password: initialPassword, email_confirm: true,
+        user_metadata: { role: "partner", login_name: loginName, display_name: applicantName },
+      });
+      if (authCreateError || !created.user) throw new Error(authCreateError?.message || "Création du compte Auth impossible.");
+      createdUserId = created.user.id;
+
+      const profileInsert = await service.from("account_profiles").insert({
+        user_id: createdUserId, email, role: "partner", login_name: loginName,
+        display_name: applicantName, business_address: address, business_phone: contact1,
+        partner_cin: cin, partner_whatsapp: whatsapp, partner_phone_2: contact2,
+        partner_contract_start_date: startDate, partner_contract_duration_months: duration,
+        partner_compensation_mode: compensationMode, partner_monthly_fee: monthlyFee,
+        is_active: true, access_ends_on: accessEndsOn, must_change_password: true,
+        created_by: authData.user.id,
+      });
+      if (profileInsert.error) throw new Error("Création du profil partenaire impossible.");
+      profileCreated = true;
+
+      for (let index = 0; index < declaredVehicles.length; index++) {
+        const candidate = declaredVehicles[index];
+        if (!isRecord(candidate)) throw new Error("Données véhicule invalides.");
+        const make = requiredText(candidate.make, `Marque véhicule ${index + 1}`, 1, 80);
+        const model = requiredText(candidate.model, `Modèle véhicule ${index + 1}`, 1, 100);
+        const rates = normalizedVehicleRates(candidate, compensationMode);
+        const maxDistance = String(candidate.max_distance_km ?? "");
+        if (!["30", "100", "200", "over_200"].includes(maxDistance)) throw new Error(`Distance maximale invalide pour le véhicule ${index + 1}.`);
+        const seats = Number(candidate.seats);
+        if (!Number.isInteger(seats) || seats < 1 || seats > 30) throw new Error(`Nombre de places invalide pour le véhicule ${index + 1}.`);
+        const year = candidate.year === null || candidate.year === undefined || candidate.year === "" ? null : Number(candidate.year);
+        if (year !== null && (!Number.isInteger(year) || year < 1900 || year > new Date().getUTCFullYear() + 1)) {
+          throw new Error(`Année invalide pour le véhicule ${index + 1}.`);
+        }
+        const vehicleName = `${make} ${model}`.trim();
+        const driverMode = candidate.driver_mode === "with_driver" ? "with_driver" : "without_driver";
+        const vehicleRow = {
+          name: vehicleName, slug: `${slugName(vehicleName)}-${crypto.randomUUID().slice(0, 8)}`,
+          make, model, description: String(candidate.description || `Véhicule partenaire ${make} ${model}`),
+          transmission: String(candidate.transmission || "Autre"), fuel: String(candidate.fuel || "Autre"), seats,
+          year,
+          status: "available", image_urls: [], owner_user_id: createdUserId,
+          contract_start_date: startDate, contract_end_date: accessEndsOn,
+          owner_phone: whatsapp, owner_whatsapp_enabled: true, gps_installed: true,
+          max_distance_km: maxDistance, driver_mode: driverMode,
+          price_12h: rates.clientRates.price_12h, price_24h: rates.clientRates.price_24h,
+          price_per_day: rates.clientRates.price_per_day,
+          price_30_100_per_day: rates.clientRates.price_30_100_per_day,
+          price_100_200_per_day: rates.clientRates.price_100_200_per_day,
+          price_over_200_per_day: rates.clientRates.price_over_200_per_day,
+          driver_fee: rates.clientRates.driver_fee, extra_driver_fee: rates.clientRates.extra_driver_fee,
+        };
+        const { data: insertedVehicle, error: vehicleError } = await service.from("vehicles").insert(vehicleRow).select("id").single();
+        if (vehicleError || !insertedVehicle) throw new Error(`Création du véhicule ${index + 1} impossible.`);
+        createdVehicleIds.push(insertedVehicle.id);
+        const { error: rateError } = await service.from("partner_vehicle_rates").insert({
+          vehicle_id: insertedVehicle.id, partner_user_id: createdUserId, ...rates.privateRates,
+        });
+        if (rateError) throw new Error(`Enregistrement confidentiel des tarifs du véhicule ${index + 1} impossible.`);
+      }
+
+      const { error: credentialError } = await service.from("partner_initial_credentials")
+        .insert({ user_id: createdUserId, password_hash: await sha256(initialPassword) });
+      if (credentialError) throw new Error("Enregistrement du secret temporaire impossible.");
+
+      const { data: accepted, error: acceptError } = await service.from("partner_requests").update({
+        status: "accepted", partner_user_id: createdUserId, accepted_by: authData.user.id,
+        accepted_at: new Date().toISOString(), updated_at: new Date().toISOString(), review_data: review,
+      }).eq("id", requestId).in("status", ["pending", "contacted"]).select("id").maybeSingle();
+      if (acceptError || !accepted) throw new Error("La candidature a changé d’état pendant le provisionnement; la création est annulée.");
+
+      return json({ ok: true, action: "approved", request_id: requestId, user_id: createdUserId,
+        login_name: loginName, display_name: applicantName, access_ends_on: accessEndsOn,
+        initial_password: initialPassword, must_change_password: true, vehicle_count: createdVehicleIds.length });
+    } catch (error) {
+      await rollback();
+      console.error("approve_partner_request provisioning failed:", error instanceof Error ? error.message : "unknown error");
+      return json({ error: error instanceof Error ? error.message : "Provisionnement annulé; aucune acceptation n’a été enregistrée." }, 500);
     }
-    const { error: credentialInsertError } = await service.from("partner_initial_credentials").insert({ user_id: created.user.id, password_hash: await sha256(initialPassword) });
-    if (credentialInsertError) {
-      await service.from("account_profiles").delete().eq("user_id", created.user.id);
-      await service.auth.admin.deleteUser(created.user.id);
-      return json({ error: "Création du secret temporaire impossible; la tentative de compte a été annulée." }, 500);
-    }
-    return json({ ok: true, action: "created", user_id: created.user.id, login_name: loginName, display_name: firstName, access_ends_on: accessEndsOn, initial_password: initialPassword, must_change_password: true });
   }
 
   if (body.action === "update") {

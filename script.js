@@ -6,8 +6,9 @@ function promoEligibility(quote) {
     if (!activePromo) return { valid: true, discount: 0 };
     const minimumDays = Number(activePromo.minimum_days || 0);
     if (minimumDays && Number(quote?.days || 0) < minimumDays) return { valid: false, discount: 0, message: `Le code ${activePromo.code} nécessite une location d’au moins ${minimumDays} jours.` };
-    const raw = activePromo.discount_type === 'percent' ? Number(quote.total || 0) * Number(activePromo.discount_value || 0) / 100 : Number(activePromo.discount_value || 0);
-    return { valid: true, discount: Math.min(Number(quote.total || 0), Math.max(0, raw)) };
+    const promoBasis = Math.max(0, Number(quote?.promoBaseTotal ?? quote?.total ?? 0));
+    const raw = activePromo.discount_type === 'percent' ? promoBasis * Number(activePromo.discount_value || 0) / 100 : Number(activePromo.discount_value || 0);
+    return { valid: true, discount: Math.min(promoBasis, Math.max(0, raw)) };
 }
 function setClientTheme(theme) {
     document.body.dataset.theme = theme;
@@ -268,7 +269,7 @@ async function loadCars() {
     let normalized = [];
     if (window.rentCarSupabase) {
         try {
-            const { data: remoteCars, error: vehicleError } = await window.rentCarSupabase.from('public_fleet_vehicles').select('id,name,slug,description,price_per_day,transmission,fuel,seats,status,image_urls,make,model,price_12h,price_24h,driver_mode,driver_fee,extra_driver_fee,province_under_150_mode,province_under_150_price,province_over_150_mode,province_over_150_price,price_30_100_per_day,price_100_200_per_day,price_over_200_per_day,contract_start_date,contract_end_date,owner_phone,owner_whatsapp_enabled,uid').order('price_per_day',{ascending:true}).order('name',{ascending:true});
+            const { data: remoteCars, error: vehicleError } = await window.rentCarSupabase.from('public_fleet_vehicles').select('id,name,slug,description,price_per_day,transmission,fuel,seats,status,image_urls,make,model,price_12h,price_24h,driver_mode,driver_fee,extra_driver_fee,province_under_150_mode,province_under_150_price,province_over_150_mode,province_over_150_price,price_30_100_per_day,price_100_200_per_day,price_over_200_per_day,contract_start_date,contract_end_date,owner_phone,owner_whatsapp_enabled,uid,partner_daily_surcharge').order('price_per_day',{ascending:true}).order('name',{ascending:true});
             if (!vehicleError && remoteCars?.length) normalized = remoteCars.map(car => ({...car,nom:car.name,prix:car.price_per_day ? `${formatMGA(car.price_per_day)} / jour` : 'Sur devis',pricing:{half_day:car.price_12h ? formatMGA(car.price_12h) : 'Sur devis',full_day:car.price_24h ? formatMGA(car.price_24h) : 'Sur devis'},places:car.seats,carburant:car.fuel || '—',photos:car.image_urls || []}));
             const { data: booked } = await window.rentCarSupabase.from('reservations').select('vehicle_id,status').neq('status','cancelled').limit(1000);
             publicRentalCounts = (booked || []).reduce((acc,row) => { if (row.vehicle_id) acc[row.vehicle_id] = (acc[row.vehicle_id] || 0) + 1; return acc; }, {});
@@ -596,7 +597,7 @@ async function loadBookingData() {
     let result;
     try {
         result = await Promise.all([
-            db.from('public_fleet_vehicles').select('id,name,slug,description,price_per_day,transmission,fuel,seats,status,image_urls,make,model,price_12h,price_24h,driver_mode,driver_fee,extra_driver_fee,province_under_150_mode,province_under_150_price,province_over_150_mode,province_over_150_price,price_30_100_per_day,price_100_200_per_day,price_over_200_per_day,contract_start_date,contract_end_date,owner_phone,owner_whatsapp_enabled,uid').eq('status','available').order('name'),
+            db.from('public_fleet_vehicles').select('id,name,slug,description,price_per_day,transmission,fuel,seats,status,image_urls,make,model,price_12h,price_24h,driver_mode,driver_fee,extra_driver_fee,province_under_150_mode,province_under_150_price,province_over_150_mode,province_over_150_price,price_30_100_per_day,price_100_200_per_day,price_over_200_per_day,contract_start_date,contract_end_date,owner_phone,owner_whatsapp_enabled,uid,partner_daily_surcharge').eq('status','available').order('name'),
             db.from('public_fleet_busy_slots').select('vehicle_id,start_at,end_at,slot_type').limit(1000)
         ]);
     } catch (error) { console.warn('Supabase booking data unavailable:', error); usePublicCarsAsBookingFallback(); return; }
@@ -860,39 +861,46 @@ function formatBookingPeriod(period) {
 }
 function calculateBookingQuote(vehicle, start, end, rentalType) {
     const hours = (new Date(end) - new Date(start)) / 3600000;
-    const rate12 = Number(vehicle.price_12h || vehicle.price_per_day || 0);
-    const hasRate24 = Number(vehicle.price_24h) > 0;
-    const rate24 = hasRate24 ? Number(vehicle.price_24h) : 0;
+    const dailySurcharge = Math.max(0, Number(vehicle.partner_daily_surcharge || 0));
+    const clientRate12 = Number(vehicle.price_12h || vehicle.price_per_day || 0);
+    const clientRate24 = Number(vehicle.price_24h || 0);
+    const rate12 = Math.max(0, clientRate12 - dailySurcharge);
+    const hasRate24 = clientRate24 > 0;
+    const rate24 = hasRate24 ? Math.max(0, clientRate24 - dailySurcharge) : 0;
     const billedHours = Math.max(1, Math.ceil(hours));
     const days = Math.max(1, Math.ceil(hours / 24));
     const distanceBand = document.getElementById('booking-distance-band')?.value || '0_30';
     const band = distanceBandConfig[distanceBand] || distanceBandConfig['0_30'];
-    let rentalAmount = 0;
+    let baseRentalAmount = 0;
     let requiresQuote = false;
     let quoteReason = '';
     if (distanceBand === '0_30') {
-        if (billedHours <= 12) rentalAmount = rate12;
+        if (billedHours <= 12) baseRentalAmount = rate12;
         else if (!hasRate24) { requiresQuote = true; quoteReason = 'Tarif 24 heures non renseigné'; }
-        else if (billedHours <= 24) rentalAmount = rate24;
-        else if (billedHours <= 36) rentalAmount = rate24 + rate12;
-        else if (billedHours <= 48) rentalAmount = rate24 * 2;
+        else if (billedHours <= 24) baseRentalAmount = rate24;
+        else if (billedHours <= 36) baseRentalAmount = rate24 + rate12;
+        else if (billedHours <= 48) baseRentalAmount = rate24 * 2;
         else {
-            rentalAmount = rate12 * days;
+            baseRentalAmount = rate12 * days;
             const discountRate = days >= 10 ? 0.10 : days >= 5 ? 0.03 : 0;
-            rentalAmount = Math.round(rentalAmount * (1 - discountRate));
+            baseRentalAmount = Math.round(baseRentalAmount * (1 - discountRate));
         }
     } else {
-        const bandRate = Number(vehicle[band.priceKey] || 0);
+        const bandRate = Math.max(0, Number(vehicle[band.priceKey] || 0) - dailySurcharge);
         if (bandRate <= 0) { requiresQuote = true; quoteReason = 'Tarif de ce palier non renseigné'; }
-        else rentalAmount = bandRate * days;
+        else baseRentalAmount = bandRate * days;
     }
     const delivery = document.getElementById('booking-delivery')?.checked ? 20000 : 0;
     const recovery = document.getElementById('booking-recovery')?.checked ? 20000 : 0;
     const extraDriverRequested = Boolean(document.getElementById('booking-driver')?.checked);
     const driverRate = Number(vehicle.driver_mode === 'with_driver' ? (vehicle.extra_driver_fee || 0) : (vehicle.driver_fee || 30000));
     const chauffeur = extraDriverRequested ? driverRate * days : 0;
-    if (requiresQuote) return { hours, billedHours, days, rate12, rate24, rentalAmount: 0, delivery: 0, recovery: 0, chauffeur: 0, distanceBand, band, bandRate: Number(vehicle[band.priceKey] || 0), requiresQuote, quoteReason, total: 0 };
-    return { hours, billedHours, days, rate12, rate24, rentalAmount, delivery, recovery, chauffeur, distanceBand, band, bandRate: Number(vehicle[band.priceKey] || 0), requiresQuote, quoteReason, total: rentalAmount + delivery + recovery + chauffeur };
+    const bandRate = Number(vehicle[band.priceKey] || 0);
+    if (requiresQuote) return { hours, billedHours, days, rate12: clientRate12, rate24: clientRate24, rentalAmount: 0, delivery: 0, recovery: 0, chauffeur: 0, distanceBand, band, bandRate, requiresQuote, quoteReason, total: 0 };
+    const partnerSurcharge = dailySurcharge * days;
+    const rentalAmount = baseRentalAmount + partnerSurcharge;
+    const promoBaseTotal = dailySurcharge > 0 ? baseRentalAmount : undefined;
+    return { hours, billedHours, days, rate12: clientRate12, rate24: clientRate24, rentalAmount, rentalBaseAmount: baseRentalAmount, partnerSurcharge, promoBaseTotal, delivery, recovery, chauffeur, distanceBand, band, bandRate, requiresQuote, quoteReason, total: rentalAmount + delivery + recovery + chauffeur };
 }
 function updateBookingQuote() {
     const selectedGroup = (window.bookingFleets || []).find(item => item.id === document.getElementById('booking-vehicle')?.value);
