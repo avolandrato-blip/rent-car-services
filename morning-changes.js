@@ -3,6 +3,7 @@
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const addRequiredStars = root => {
     (root || document).querySelectorAll('input[required],select[required],textarea[required]').forEach(input => {
+      if (input.closest('.partner-modal')) return;
       const field = input.closest('.field,.form-group'); const label = field?.querySelector('label');
       if (label && !label.querySelector('.required-star')) label.insertAdjacentHTML('beforeend', ' <span class="required-star" aria-hidden="true">*</span>');
     });

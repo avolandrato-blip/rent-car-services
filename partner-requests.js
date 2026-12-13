@@ -23,12 +23,13 @@
   function vehicleMarkup(index) {
     const rateMarkup = rateFields.map(([key, label, required]) => `
       <div class="field"><label for="p2p-${index}-${key}">${label} *
-        <input id="p2p-${index}-${key}" data-rate="${key}" type="number" min="0" step="1000" inputmode="numeric" ${required ? 'required' : ''}>
+        <input id="p2p-${index}-${key}" data-rate="${key}" type="number" min="0" step="1000" inputmode="numeric" placeholder="Montant en Ar" ${required ? 'required' : ''}>
       </label></div>`).join('');
     return `<article class="partner-vehicle-entry" data-vehicle-index="${index}">
       <div class="partner-vehicle-entry-head"><h3>Véhicule ${index + 1}</h3>
         <button type="button" class="btn btn-outline partner-remove-vehicle" aria-label="Retirer le véhicule ${index + 1}" hidden>Retirer</button></div>
       <div class="partner-vehicle-grid">
+        <div class="partner-step-heading partner-vehicle-step"><span>CARACTÉRISTIQUES</span><h4>Décrivez le véhicule</h4><p>Les champs marqués d’un astérisque sont nécessaires.</p></div>
         <div class="field"><label for="p2p-${index}-make">Marque *<input id="p2p-${index}-make" data-field="make" maxlength="80" required></label></div>
         <div class="field"><label for="p2p-${index}-model">Modèle *<input id="p2p-${index}-model" data-field="model" maxlength="100" required></label></div>
         <div class="field"><label for="p2p-${index}-year">Année (facultatif)<input id="p2p-${index}-year" data-field="year" type="number" min="1900" max="${new Date().getFullYear() + 1}" step="1"></label></div>
@@ -41,7 +42,7 @@
         <div class="field"><label for="p2p-${index}-gps">GPS installé *
           <select id="p2p-${index}-gps" data-field="gps_installed" required><option value="">Choisir…</option><option value="true">Oui</option><option value="false">Non</option></select>
         </label></div>
-        <div class="partner-rate-fields"><h4>Tarifs proposés (Ariary)</h4><p>Indiquez vos tarifs de base. Tous les montants sont requis; saisissez 0 si un service n’est pas proposé.</p><div class="partner-rate-grid">${rateMarkup}</div></div>
+        <div class="partner-rate-fields"><span class="partner-section-kicker">TARIFS</span><h4>Quels sont vos prix ?</h4><p>Montants en ariary (Ar). Tous les champs sont requis; saisissez <strong>0</strong> si vous ne proposez pas le service.</p><div class="partner-rate-grid">${rateMarkup}</div></div>
       </div>
     </article>`;
   }

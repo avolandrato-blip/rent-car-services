@@ -12,7 +12,7 @@
     <title>Rent Car Service | Location de voiture à Antananarivo</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=20261126-condition-contrast-v2"><link rel="stylesheet" href="client-harmony.css?v=20261212-partner-pricing-form">
+    <link rel="stylesheet" href="style.css?v=20261126-condition-contrast-v2"><link rel="stylesheet" href="client-harmony.css?v=20261213-partner-modal-ux2">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="reviews.css?v=20261109-reviews-3">
   <link rel="stylesheet" href="theme-system.css?v=20261124-footer-nav-button-text-v1">
@@ -247,7 +247,7 @@
             <form id="partner-request-form" class="form-grid">
                 <input id="partner-request-type" type="hidden">
                 <div id="vehicle-owner-fields" class="partner-form-fields">
-                    <p class="muted">Ajoutez votre ou vos véhicules et indiquez vos tarifs proposés. Pour le mode par réservation, le prix client ajoutera 30 000 Ar par jour; en mode mensuel, le prix client restera votre tarif proposé. Le choix du mode et les vérifications seront confirmés avec l’administration.</p>
+                    <p class="muted">Ajoutez vos véhicules et vos tarifs de base. La tarification finale sera confirmée avec l’administration : +30 000 Ar/jour en mode par réservation; tarif proposé conservé en mode mensuel.</p>
                     <div class="field"><label for="partner-duration"><i class="fas fa-calendar-days"></i> Durée souhaitée du contrat *<select id="partner-duration" required><option value="3">3 mois</option><option value="6">6 mois</option><option value="12">12 mois</option><option value="24">24 mois</option></select></label></div>
                     <div id="partner-vehicles-list" class="partner-vehicles-list field full"></div>
                     <div class="field full"><button id="partner-add-vehicle" type="button" class="btn btn-outline">+ Ajouter un véhicule (maximum 5)</button></div>
@@ -260,11 +260,14 @@
                     <div class="field"><label><i class="fas fa-calendar-days"></i> Durée en jours *<input id="business-days" type="number" min="1" required></label></div>
                     <div class="field full"><label><i class="fas fa-route"></i> Trajet *<input id="business-route" required></label></div>
                 </div>
-                <div class="field"><label id="partner-name-label"><i class="fas fa-user"></i> Nom et prénom *<input id="partner-name" required></label></div>
-                <div class="field"><label><i class="fas fa-phone"></i> Téléphone / WhatsApp *<input id="partner-phone" required></label></div>
-                <div class="field"><label><i class="fas fa-envelope"></i> Email<input id="partner-email" type="email"></label></div>
-                <div id="business-company-wrap" class="field hidden"><label><i class="fas fa-building"></i> Nom de l’entreprise *<input id="business-company"></label></div>
-                <div class="field full"><label><i class="fas fa-message"></i> Message complémentaire<textarea id="partner-message" rows="3"></textarea></label></div>
+                <section class="partner-contact-fields full" aria-labelledby="partner-contact-heading">
+                    <div class="partner-step-heading"><span>DERNIÈRE ÉTAPE</span><h3 id="partner-contact-heading">Vos coordonnées</h3><p>Pour que notre équipe puisse vous recontacter au sujet de votre demande.</p></div>
+                    <div class="field"><label id="partner-name-label"><i class="fas fa-user"></i> Nom et prénom *<input id="partner-name" autocomplete="name" required></label></div>
+                    <div class="field"><label><i class="fas fa-phone"></i> Téléphone / WhatsApp *<input id="partner-phone" type="tel" autocomplete="tel" inputmode="tel" required></label></div>
+                    <div class="field"><label><i class="fas fa-envelope"></i> Email (facultatif)<input id="partner-email" type="email" autocomplete="email"></label></div>
+                    <div id="business-company-wrap" class="field hidden"><label><i class="fas fa-building"></i> Nom de l’entreprise *<input id="business-company" autocomplete="organization"></label></div>
+                    <div class="field full"><label><i class="fas fa-message"></i> Message complémentaire (facultatif)<textarea id="partner-message" rows="3"></textarea></label></div>
+                </section>
                 <div class="field full partner-submit-row"><button class="btn btn-primary" type="submit"><i class="fas fa-paper-plane"></i> Envoyer ma demande <i class="fas fa-arrow-right"></i></button><p id="partner-request-result" class="booking-result" role="status"></p></div>
             </form>
             <aside class="partner-modal-sidecard">
@@ -324,9 +327,9 @@
     <script src="booking-periods.js?v=20261115-multi-period-documents"></script>
 <script src="script.js?v=20261210-quote-vehicle-loading-fix"></script><script src="client-signature.js?v=20261114-signature-modal-panel-fix"></script><script src="quote.js?v=20261008-1"></script><script src="quote-interactions.js?v=20261210-multi-quote-items"></script>
     <script src="enhancements.js?v=20261119-client-submit-feedback-v1"></script>
-    <script src="partner-requests.js?v=20261212-p2p-prices-rpc"></script>
+    <script src="partner-requests.js?v=20261213-guided-modal"></script>
     <script src="client-invoice-link.js?v=20261027-invoice-redirect-fix"></script>
-    <script src="morning-changes.js?v=20261009-1"></script>
+    <script src="morning-changes.js?v=20261213-modal-required-markers"></script>
     <script src="chauffeurs.js?v=20260928-1"></script>
     <script src="reviews.js?v=20261109-reviews-3"></script>
 </body>
