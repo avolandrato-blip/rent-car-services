@@ -4,7 +4,8 @@
   const vehicleLabels = [
     ['make', 'Marque'], ['model', 'Modèle'], ['year', 'Année'], ['seats', 'Places'],
     ['transmission', 'Transmission'], ['fuel', 'Carburant'], ['max_distance_km', 'Distance maximale (km)'],
-    ['gps_installed', 'GPS installé'], ['partner_price_12h', 'Tarif 12 h'], ['partner_price_24h', 'Tarif 24 h'],
+    ['gps_installed', 'GPS installé'], ['available_without_driver', 'Location sans chauffeur'],
+    ['available_with_driver', 'Location avec chauffeur'], ['partner_price_12h', 'Tarif 12 h'], ['partner_price_24h', 'Tarif 24 h'],
     ['partner_price_per_day', 'Tarif / jour'], ['partner_price_30_100_per_day', 'Tarif 30–100 km / jour'],
     ['partner_price_100_200_per_day', 'Tarif 100–200 km / jour'], ['partner_price_over_200_per_day', 'Tarif >200 km / jour'],
     ['partner_price_driver_per_day', 'Chauffeur / jour'], ['partner_price_delivery', 'Livraison'], ['partner_price_recovery', 'Récupération']
@@ -16,6 +17,7 @@
     return element;
   };
   const valueText = (key, value) => {
+    if (key === 'available_without_driver' || key === 'available_with_driver') return value === undefined || value === null ? 'Non renseigné' : value ? 'Proposé' : 'Non proposé';
     if (value === null || value === undefined || value === '') return '—';
     if (key === 'gps_installed') return value ? 'Oui' : 'Non';
     if (key === 'max_distance_km' && value === 'over_200') return 'Plus de 200 km';

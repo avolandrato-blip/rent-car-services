@@ -42,7 +42,7 @@
         <div class="field"><label for="p2p-${index}-gps">GPS installé *
           <select id="p2p-${index}-gps" data-field="gps_installed" required><option value="">Choisir…</option><option value="true">Oui</option><option value="false">Non</option></select>
         </label></div>
-        <div class="partner-rate-fields"><span class="partner-section-kicker">TARIFS</span><h4>Quels sont vos prix ?</h4><p>Montants en ariary (Ar). Tous les champs sont requis; saisissez <strong>0</strong> si vous ne proposez pas le service.</p><div class="partner-rate-grid">${rateMarkup}</div></div>
+        <div class="partner-rate-fields"><span class="partner-section-kicker">TARIFS ET DISPONIBILITÉ</span><h4>Quelles formules souhaitez-vous proposer ?</h4><p>Cochez chaque mode de location accepté. Une option non cochée ne sera pas proposée aux clients. Les tarifs ci-dessous sont ceux du véhicule sans chauffeur; pour l’option avec chauffeur, le supplément chauffeur s’ajoute au tarif de location.</p><div class="partner-driver-options" role="group" aria-label="Modes de location proposés"><label class="partner-driver-option"><input type="checkbox" data-driver-option="without_driver"> <span><strong>Prix sans chauffeur</strong><small>Accepter les demandes de location sans chauffeur.</small></span></label><label class="partner-driver-option"><input type="checkbox" data-driver-option="with_driver"> <span><strong>Prix avec chauffeur</strong><small>Accepter les demandes avec chauffeur, au tarif du véhicule plus le supplément chauffeur.</small></span></label></div><div class="partner-rate-grid">${rateMarkup}</div></div>
       </div>
     </article>`;
   }
@@ -128,6 +128,8 @@
         make: value('make'), model: value('model'), year: yearValue ? Number(yearValue) : null,
         seats: Number(value('seats')), transmission: value('transmission'), fuel: value('fuel'),
         max_distance_km: value('max_distance_km'), gps_installed: value('gps_installed') === 'true',
+        available_without_driver: entry.querySelector('[data-driver-option="without_driver"]').checked,
+        available_with_driver: entry.querySelector('[data-driver-option="with_driver"]').checked,
         ...rates,
       };
     });
@@ -145,6 +147,13 @@
     };
     if (type === 'vehicle_owner') {
       const vehicles = readVehicles();
+      const unavailable = vehicles.findIndex(vehicle => !vehicle.available_without_driver && !vehicle.available_with_driver);
+      if (unavailable !== -1) {
+        result.className = 'booking-result booking-error';
+        result.textContent = `Véhicule ${unavailable + 1} : cochez au moins une formule de location (avec ou sans chauffeur).`;
+        vehiclesHost.querySelectorAll('.partner-vehicle-entry')[unavailable]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       if (vehicles.length < 1 || vehicles.length > 5) {
         result.className = 'booking-result booking-error';
         result.textContent = 'Ajoutez entre 1 et 5 véhicules.';

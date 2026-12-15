@@ -492,3 +492,13 @@ body[data-theme="royal-night"] .ad-slot > a, body[data-theme="royal-night"] .ad-
 @media (prefers-reduced-motion: reduce) {
   .partner-modal *, .partner-modal *::before, .partner-modal *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* Partner vehicle driver-mode availability choices */
+.partner-driver-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0 18px; }
+.partner-driver-option { display: flex; align-items: flex-start; gap: 11px; padding: 14px 16px; border: 1px solid #d6e1eb; border-radius: 12px; background: #f8fafc; cursor: pointer; }
+.partner-driver-option:has(input:checked) { border-color: #16865b; background: #effaf4; box-shadow: 0 0 0 2px rgba(22,134,91,.10); }
+.partner-driver-option input { width: 19px; height: 19px; margin: 2px 0 0; accent-color: #16865b; flex: 0 0 auto; }
+.partner-driver-option span { display: grid; gap: 4px; }
+.partner-driver-option strong { color: #18334b; }
+.partner-driver-option small { color: #53677b; font-size: .8rem; line-height: 1.4; }
+@media (max-width: 500px) { .partner-driver-options { grid-template-columns: 1fr; } }
