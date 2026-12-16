@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1f33">
+  <title>Livre de comptes — Rent Car Service</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <style>
+    :root{--navy:#0b1f33;--blue:#0d5c8f;--gold:#d9a441;--bg:#f4f7fa;--card:#fff;--muted:#66788a;--line:#e4ebf1;--green:#16803c;--red:#b42318;--shadow:0 8px 22px #0b1f3308}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--navy);font-family:"DM Sans",sans-serif}.shell{max-width:1440px;margin:auto;padding:26px 4vw 48px}.topbar,.section-head{display:flex;justify-content:space-between;align-items:center;gap:16px}.topbar{margin-bottom:22px}.brand{font:700 20px "Space Grotesk"}.brand span{color:var(--gold)}h1,h2,h3,p{margin-top:0}h1{font:700 30px "Space Grotesk";margin-bottom:4px}h2{font:600 20px "Space Grotesk";margin-bottom:8px}.eyebrow{text-transform:uppercase;letter-spacing:1.5px;font-size:11px;color:var(--blue);font-weight:700}.muted,.help{color:var(--muted);font-size:13px;line-height:1.5}.actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.btn{border:0;border-radius:9px;padding:11px 15px;font:700 14px "DM Sans",sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.primary{background:var(--blue);color:#fff}.outline{border:1px solid var(--line);background:#fff;color:var(--navy)}.danger{background:#fff1f0;color:var(--red);border:1px solid #f6d0cc}.btn:disabled{opacity:.55;cursor:not-allowed}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow);margin-bottom:16px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}.metric{min-height:128px}.metric-label{color:var(--muted);font-size:13px}.metric-value{font:700 25px "Space Grotesk";margin:10px 0 5px;overflow-wrap:anywhere}.metric-value.green{color:var(--green)}.metric-value.amber{color:#986600}.metric-value.red{color:var(--red)}.filters{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.field{min-width:150px;flex:1}.field label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px}.field select,.field input,.field textarea{width:100%;min-height:43px;padding:10px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--navy);font:inherit}.field textarea{min-height:80px}.notice{padding:12px 14px;border-radius:10px;background:#edf5fb;color:var(--blue);font-size:13px;line-height:1.5}.notice.warn{background:#fff5da;color:#785200}.notice.error{background:#fff1f0;color:var(--red)}.notice.success{background:#e9f8ef;color:#166534}.table-wrap{overflow:auto}.table{border-collapse:collapse;width:100%;min-width:720px}.table th,.table td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}.table th{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}.num{text-align:right!important;white-space:nowrap}.pill{display:inline-block;border-radius:999px;padding:4px 8px;background:#edf2f7;color:#536779;font-size:11px;font-weight:700}.empty{padding:22px;text-align:center;color:var(--muted)}.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}.hidden{display:none!important}.login{max-width:440px;margin:12vh auto}.login .card{padding:28px}.login .field{margin:13px 0}.login input{width:100%;padding:12px;border:1px solid var(--line);border-radius:9px;font:inherit}.row-title{font-weight:700}.status-line{min-height:22px;font-size:13px}.small{font-size:11px;color:var(--muted)}
+    @media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.two-col{grid-template-columns:1fr}.shell{padding:20px 16px 40px}}
+    .brand-head{display:flex;align-items:center;gap:12px}.brand-logo{width:52px;height:52px;object-fit:contain;border-radius:10px;background:#fff;padding:3px}.export-hint{font-size:11px;color:var(--muted);margin:0 0 0 2px}
+    @media(max-width:560px){.grid{grid-template-columns:1fr 1fr;gap:9px}.metric{padding:14px;min-height:116px}.metric-value{font-size:21px}.topbar{align-items:flex-start;flex-direction:column}h1{font-size:26px}.filters{align-items:stretch}.field{min-width:100%}.actions .btn{flex:1}.brand-logo{width:44px;height:44px}}
+  </style>
+</head>
+<body>
+  <section id="login-view" class="login">
+    <div class="card">
+      <div class="eyebrow">Rent Car Service · Espace sécurisé</div>
+      <h1>Livre de comptes</h1>
+      <p class="muted">Connectez-vous avec le même compte super-administrateur que sur la page d’administration.</p>
+      <form id="login-form">
+        <div class="field"><label for="login-email">Adresse e-mail</label><input id="login-email" type="email" autocomplete="username" required></div>
+        <div class="field"><label for="login-password">Mot de passe</label><input id="login-password" type="password" autocomplete="current-password" required></div>
+        <button class="btn primary" type="submit">Se connecter</button>
+        <p id="login-error" class="status-line" role="alert"></p>
+      </form>
+      <a class="btn outline" href="admin.html">Retour à l’administration</a>
+    </div>
+  </section>
+
+  <main id="app-view" class="shell hidden">
+    <header class="topbar">
+      <div class="brand-head"><img id="site-logo" class="brand-logo" src="images/logo.png" alt="Logo Rent Car Service"><div><div class="brand">Rent Car <span>Service</span></div><div class="eyebrow">Finances · Livre de comptes</div><h1>Historique financier</h1></div></div>
+      <div class="actions"><a class="btn outline" href="admin.html">Administration</a><button id="export-excel" class="btn primary" type="button">Exporter Excel (.xlsx)</button><button id="export-pdf" class="btn outline" type="button">Exporter PDF</button><button id="refresh" class="btn outline" type="button">Actualiser</button><button id="logout" class="btn outline" type="button">Se déconnecter</button></div>
+    </header>
+
+    <section class="card">
+      <div class="section-head"><div><h2>Période et véhicule</h2><p class="muted">Les encaissements suivent la date réelle des paiements. Les ventes, coûts propriétaire et marges sont ventilés par date de réservation.</p></div></div>
+      <div class="filters">
+        <div class="field"><label for="period-kind">Vue</label><select id="period-kind"><option value="day">Quotidienne</option><option value="month">Mensuelle</option><option value="year">Annuelle</option></select></div>
+        <div class="field" id="period-date-wrap"><label for="period-date">Date</label><input id="period-date" type="date"></div>
+        <div class="field hidden" id="period-month-wrap"><label for="period-month">Mois</label><input id="period-month" type="month"></div>
+        <div class="field hidden" id="period-year-wrap"><label for="period-year">Année</label><input id="period-year" type="number" min="2000" max="2100" step="1"></div>
+        <div class="field"><label for="vehicle-filter">Voiture</label><select id="vehicle-filter"><option value="all">Toutes les voitures</option></select></div>
+      </div>
+    </section>
+
+    <div id="page-status" class="notice" role="status">Chargement des données financières…</div>
+    <section class="grid" aria-label="Résumé financier de la période">
+      <article class="card metric"><div class="metric-label">Encaissements réels</div><div id="metric-cash" class="metric-value green">—</div><div class="small">Acomptes et paiements enregistrés, hors régularisations</div></article>
+      <article class="card metric"><div class="metric-label">Montant facturé</div><div id="metric-billed" class="metric-value">—</div><div class="small">Réservations confirmées / terminées dans la période</div></article>
+      <article class="card metric"><div class="metric-label">Dû propriétaire (période)</div><div id="metric-owner-period" class="metric-value amber">—</div><div class="small">Coût calculé pour les locations de la période</div></article>
+      <article class="card metric"><div class="metric-label">Marge estimée</div><div id="metric-margin" class="metric-value">—</div><div class="small">Facturé − coût propriétaire, avant autres charges</div></article>
+    </section>
+
+    <section class="card">
+      <div class="section-head"><div><h2>Solde propriétaire à régler</h2><p class="muted">Coût propriétaire des locations échues, moins les versements propriétaire enregistrés.</p></div><strong id="metric-owner-total">—</strong></div>
+      <div id="owner-balances" class="table-wrap"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-head"><div><h2>Récapitulatif par période et par voiture</h2><p class="muted">Les montants sont exprimés en ariary (Ar). Les périodes affichées dépendent des filtres ci-dessus.</p></div></div>
+      <div id="ledger-table" class="table-wrap"></div>
+    </section>
+
+    <section class="two-col">
+      <div class="card">
+        <div class="section-head"><div><h2>Verser au propriétaire</h2><p class="muted">Enregistrez ici un paiement réellement effectué au propriétaire.</p></div></div>
+        <form id="payout-form" class="filters">
+          <div class="field"><label for="payout-vehicle">Voiture</label><select id="payout-vehicle" required></select></div>
+          <div class="field"><label for="payout-amount">Montant (Ar)</label><input id="payout-amount" type="number" min="1" step="1" required></div>
+          <div class="field"><label for="payout-date">Date du versement</label><input id="payout-date" type="date" required></div>
+          <div class="field"><label for="payout-method">Mode</label><select id="payout-method"><option value="espece">Espèces</option><option value="mobile_money">Mobile Money</option><option value="virement">Virement</option><option value="autre">Autre</option></select></div>
+          <div class="field"><label for="payout-note">Note / référence</label><input id="payout-note" maxlength="240" placeholder="Facultatif"></div>
+          <div class="field"><button id="payout-submit" class="btn primary" type="submit">Enregistrer le versement</button></div>
+        </form>
+        <p id="payout-status" class="status-line" role="status"></p>
+      </div>
+      <div class="card">
+        <div class="section-head"><div><h2>Clôture des locations échues</h2><p class="muted">Seules les réservations confirmées/terminées dont la fin est passée sont concernées. Les annulations et demandes non confirmées sont exclues.</p></div></div>
+        <div id="overdue-summary" class="notice warn">Vérification des réservations échues…</div>
+        <button id="close-overdue" class="btn danger" type="button" disabled>Marquer les réservations échues comme réglées</button>
+        <p class="small" style="margin-top:10px">Cette régularisation crée une ligne identifiée dans l’historique et augmente le montant réglé de la réservation. Elle est exclue des encaissements réels, car elle ne prouve pas un mouvement de caisse.</p>
+        <p id="close-status" class="status-line" role="status"></p>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head"><div><h2>Derniers versements aux propriétaires</h2><p class="muted">Historique des versements saisis dans ce livre de comptes.</p></div></div>
+      <div id="payout-history" class="table-wrap"></div>
+    </section>
+  </main>
+  <script src="financial.js?v=20261216-ledger-v2-export"></script>
+</body>
+</html>
