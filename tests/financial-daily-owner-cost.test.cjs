@@ -52,3 +52,24 @@ test('le rapport charge les jours des réservations et annonce la formule propri
   assert.match(source, /Part propriétaire \(tarif\/jour × jours\)/);
   assert.match(source, /Commission estimée \(facturé − part propriétaire\)/);
 });
+
+test('les paiements automatiques à l’échéance sont inclus comme encaissements réels', () => {
+  const payment = {
+    id: 'auto-payment', reservation_id: 'r1', amount: 50000,
+    method: 'non précisé', paid_at: '2026-12-10T12:00:00+03:00',
+    note: 'Clôture financière automatique — paiement reçu à l’échéance'
+  };
+  const cashStart = source.indexOf('function makeCashEvents(paymentMap)');
+  const cashEnd = source.indexOf('\n  function dateRange', cashStart);
+  const cashContext = {
+    state: { payments: [payment], reservations: [{ id: 'r1', vehicle_id: 'v1' }] },
+    amount: value => Number(value || 0),
+    isClosurePayment: row => String(row.note || '').startsWith('Clôture financière automatique')
+  };
+  vm.runInNewContext(`${source.slice(cashStart, cashEnd)}; globalThis.makeCashEvents = makeCashEvents;`, cashContext);
+  const events = cashContext.makeCashEvents(new Map([['r1', [payment]]]));
+  assert.equal(events.length, 1);
+  assert.equal(events[0].amount, 50000);
+  assert.equal(events[0].kind, 'Encaissement à l’échéance');
+  assert.equal(events[0].detail, 'non précisé');
+});

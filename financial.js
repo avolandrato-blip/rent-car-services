@@ -125,13 +125,14 @@
   function makeCashEvents(paymentMap) {
     const events = [];
     for (const payment of state.payments) {
-      if (!isClosurePayment(payment)) events.push({
+      const paymentAtExpiry = isClosurePayment(payment);
+      events.push({
         id: payment.id,
         reservation_id: payment.reservation_id,
         vehicle_id: state.reservations.find(row => row.id === payment.reservation_id)?.vehicle_id,
         at: payment.paid_at || payment.created_at,
         amount: amount(payment.amount),
-        kind: 'Encaissement',
+        kind: paymentAtExpiry ? 'Encaissement à l’échéance' : 'Encaissement',
         detail: payment.method || 'Mode non précisé'
       });
     }
@@ -259,8 +260,8 @@
     const eligible = bookings.filter(row => row.end_at && new Date(row.end_at).getTime() < now && amount(row.total_amount) > paidFor(row, paymentMap));
     const outstanding = eligible.reduce((sum, row) => sum + Math.max(0, amount(row.total_amount) - paidFor(row, paymentMap)), 0);
     $('overdue-summary').textContent = eligible.length
-      ? `${eligible.length} réservation(s) échue(s) ont un solde à régulariser, pour ${money(outstanding)}. Vérifiez les dossiers avant de confirmer.`
-      : 'Aucune réservation échue avec un solde restant à régulariser.';
+      ? `${eligible.length} réservation(s) échue(s) ont un solde restant à enregistrer comme encaissé, pour ${money(outstanding)}.`
+      : 'Aucune réservation échue avec un solde restant à enregistrer.';
     $('close-overdue').disabled = eligible.length === 0;
     $('close-overdue').dataset.count = String(eligible.length);
     $('close-overdue').dataset.amount = String(outstanding);
@@ -337,7 +338,7 @@
     const count = Number($('close-overdue').dataset.count || 0);
     const total = Number($('close-overdue').dataset.amount || 0);
     if (!count) return;
-    const accepted = window.confirm(`Vous allez marquer ${count} réservation(s) échue(s) comme réglée(s), pour un total de ${money(total)}. Une ligne de régularisation sera enregistrée, mais ne comptera pas comme encaissement réel. Continuer ?`);
+    const accepted = window.confirm(`Vous allez enregistrer comme réellement encaissé à la fin de location le solde de ${count} réservation(s), pour un total de ${money(total)}. Le mode de paiement sera « non précisé ». Continuer ?`);
     if (!accepted) return;
     const button = $('close-overdue'); button.disabled = true; $('close-status').textContent = 'Régularisation en cours…';
     try {
@@ -346,7 +347,7 @@
       const result = Array.isArray(data) ? data[0] : data;
       const updatedCount = Number(result?.updated_count ?? result?.updatedCount ?? 0);
       const updatedAmount = Number(result?.adjusted_amount ?? result?.adjustedAmount ?? 0);
-      $('close-status').textContent = `${updatedCount} réservation(s) régularisée(s), pour ${money(updatedAmount)}.`;
+      $('close-status').textContent = `${updatedCount} réservation(s) mise(s) à jour; paiements réels enregistrés pour ${money(updatedAmount)}.`;
       await loadData();
     } catch (error) { $('close-status').textContent = `Régularisation impossible : ${error.message || error}`; button.disabled = false; }
   }
@@ -435,7 +436,7 @@
       const metricStart = 5;
       summary.addRows([
         ['Indicateur', 'Montant (Ar)'],
-        ['Encaissements réels — hors clôtures administratives', report.totals.cash],
+        ['Encaissements réels — y compris paiements à l’échéance', report.totals.cash],
         ['Montant facturé', report.totals.billed],
         ['Part propriétaire — tarif journalier × jours facturés', report.totals.ownerCost],
         ['Commission estimée (facturé − part propriétaire)', report.totals.margin],
@@ -445,7 +446,7 @@
       summary.getRow(metricStart).font = { bold: true, color: { argb: 'FFFFFFFF' } };
       summary.getRow(metricStart).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D5C8F' } };
       for (let row = metricStart + 1; row <= metricStart + 5; row++) moneyCell(summary.getCell(row, 2));
-      summary.mergeCells('A12:B12'); summary.getCell('A12').value = 'La commission estimée = montant facturé − tarif propriétaire journalier × jours facturés, avant les autres charges. Les régularisations de clôture ne sont pas des encaissements.';
+      summary.mergeCells('A12:B12'); summary.getCell('A12').value = 'La commission estimée = montant facturé − tarif propriétaire journalier × jours facturés, avant les autres charges. Les paiements à l’échéance sont comptés comme reçus selon la règle métier confirmée; leur mode reste non précisé.';
       summary.getCell('A12').alignment = { wrapText: true, vertical: 'top' }; summary.getRow(12).height = 36;
       const logo = await logoAsDataUrl();
       if (logo) { const imageId = workbook.addImage({ base64: logo, extension: 'png' }); summary.addImage(imageId, { tl: { col: 3.4, row: 0.2 }, ext: { width: 92, height: 92 } }); }
@@ -508,7 +509,7 @@
       const vehicleMap = new Map(state.vehicles.map(vehicle => [vehicle.id, vehicle]));
       const tableOptions = { theme: 'grid', margin: { top: 37, left: 14, right: 14, bottom: 16 }, styles: { font: 'helvetica', fontSize: 8, cellPadding: 2.5, overflow: 'linebreak' }, headStyles: { fillColor: [13, 92, 143], textColor: 255 }, alternateRowStyles: { fillColor: [244, 247, 250] }, didDrawPage: () => drawPdfHeader(doc, logo, report) };
       doc.autoTable({ ...tableOptions, startY: 37, head: [['Indicateur', 'Montant']], body: [
-        ['Encaissements réels (hors régularisations)', money(report.totals.cash)],
+        ['Encaissements réels (y compris paiements à l’échéance)', money(report.totals.cash)],
         ['Montant facturé', money(report.totals.billed)],
         ['Part propriétaire — tarif journalier × jours facturés', money(report.totals.ownerCost)],
         ['Commission estimée (facturé − part propriétaire)', money(report.totals.margin)],
