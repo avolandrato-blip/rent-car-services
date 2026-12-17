@@ -65,7 +65,7 @@ test('le rapport charge les jours des réservations et annonce la formule propri
   assert.match(source, /Votre part contractuelle estimée/);
 });
 
-test('les paiements automatiques à l’échéance sont inclus comme encaissements réels', () => {
+test('les paiements et soldes sont rattachés à la date de fin du contrat', () => {
   const payment = {
     id: 'auto-payment', reservation_id: 'r1', amount: 50000,
     method: 'non précisé', paid_at: '2026-12-10T12:00:00+03:00',
@@ -74,7 +74,7 @@ test('les paiements automatiques à l’échéance sont inclus comme encaissemen
   const cashStart = source.indexOf('function makeCashEvents(paymentMap)');
   const cashEnd = source.indexOf('\n  function dateRange', cashStart);
   const cashContext = {
-    state: { payments: [payment], reservations: [{ id: 'r1', vehicle_id: 'v1', start_at: '2026-12-03T08:00:00Z' }] },
+    state: { payments: [payment], reservations: [{ id: 'r1', vehicle_id: 'v1', start_at: '2026-12-03T08:00:00Z', end_at: '2026-12-10T12:00:00+03:00' }] },
     amount: value => Number(value || 0),
     isClosurePayment: row => String(row.note || '').startsWith('Clôture financière automatique')
   };
@@ -84,7 +84,7 @@ test('les paiements automatiques à l’échéance sont inclus comme encaissemen
   assert.equal(events[0].amount, 50000);
   assert.equal(events[0].kind, 'Encaissement à l’échéance');
   assert.equal(events[0].detail, 'non précisé');
-  assert.equal(events[0].at, '2026-12-03T08:00:00Z');
+  assert.equal(events[0].at, '2026-12-10T12:00:00+03:00');
 });
 
 
@@ -110,6 +110,18 @@ test('la période personnalisée inclut ses deux bornes et la date de fin pilote
   assert.equal(matchesPeriod('2026-12-04T00:00:00', period), false);
 });
 
+test('le bilan date les contrats à leur fin et la base régularise le solde à cette même échéance', () => {
+  assert.match(source, /periodBookings = bookings\.filter\(row => matchesPeriod\(row\.end_at \|\| row\.start_at, period\)\)/);
+  assert.match(source, /ensure\(reservation\.end_at \|\| reservation\.start_at, reservation\.vehicle_id\)/);
+  const closureSql = fs.readFileSync(path.join(root, 'supabase/migrations/20261217071300_record_overdue_balances_as_received.sql'), 'utf8');
+  assert.match(closureSql, /r\.end_at < now\(\)/);
+  assert.match(closureSql, /v_balance := greatest\(0, coalesce\(v_row\.total_amount, 0\) - coalesce\(v_paid, 0\)\)/);
+  assert.match(closureSql, /v_row\.end_at\s*\n\s*\)/);
+  const scheduleSql = fs.readFileSync(path.join(root, 'supabase/migrations/20261217065700_schedule_overdue_reservation_closure.sql'), 'utf8');
+  assert.match(scheduleSql, /rentcar-close-overdue-reservations-daily/);
+  assert.match(scheduleSql, /'5 21 \* \* \*'/);
+});
+
 test('les exports Excel et PDF ne contiennent que durée, facturé et encaissé comme mesures', () => {
   const excel = source.slice(source.indexOf('async function exportExcel()'), source.indexOf('function drawPdfHeader'));
   const pdf = source.slice(source.indexOf('async function exportPdf()'), source.indexOf("$('login-form')"));
@@ -127,8 +139,8 @@ test('les paiements et acomptes historiques des réservations annulées sont exc
   const payment = { id: 'p-cancelled', reservation_id: 'r-cancelled', amount: 90000, paid_at: '2026-12-10T12:00:00Z' };
   const activePayment = { id: 'p-active', reservation_id: 'r-active', amount: 40000, paid_at: '2026-12-10T12:00:00Z' };
   const state = { payments: [payment, activePayment], reservations: [
-    { id: 'r-cancelled', vehicle_id: 'v1', status: 'cancelled', deposit_amount: 100000, start_at: '2026-12-02T12:00:00Z' },
-    { id: 'r-active', vehicle_id: 'v2', status: 'reserved', deposit_amount: 50000, created_at: '2026-12-01T12:00:00Z', start_at: '2026-12-20T12:00:00Z' }
+    { id: 'r-cancelled', vehicle_id: 'v1', status: 'cancelled', deposit_amount: 100000, start_at: '2026-12-02T12:00:00Z', end_at: '2026-12-03T12:00:00Z' },
+    { id: 'r-active', vehicle_id: 'v2', status: 'reserved', deposit_amount: 50000, created_at: '2026-12-01T12:00:00Z', start_at: '2026-12-20T12:00:00Z', end_at: '2026-12-21T12:00:00Z' }
   ] };
   const cashStart = source.indexOf('function makeCashEvents(paymentMap)');
   const cashEnd = source.indexOf('  function dateRange', cashStart);
@@ -138,5 +150,5 @@ test('les paiements et acomptes historiques des réservations annulées sont exc
   assert.equal(events.length, 2);
   assert.deepEqual(JSON.parse(JSON.stringify(events.map(event => event.amount).sort((a, b) => a - b))), [10000, 40000]);
   assert.ok(events.every(event => event.reservation_id !== 'r-cancelled'));
-  assert.ok(events.every(event => event.at === '2026-12-20T12:00:00Z'));
+  assert.ok(events.every(event => event.at === '2026-12-21T12:00:00Z'));
 });

@@ -144,15 +144,15 @@
         id: payment.id,
         reservation_id: payment.reservation_id,
         vehicle_id: reservation?.vehicle_id,
-        // Le rapport rattache l’encaissement au contrat, pas à la date du mouvement bancaire.
-        at: reservation?.start_at || payment.paid_at || payment.created_at,
+        // Le rapport reconnaît le contrat à son échéance, pas à la date du mouvement bancaire.
+        at: reservation?.end_at || reservation?.start_at || payment.paid_at || payment.created_at,
         amount: amount(payment.amount),
         kind: paymentAtExpiry ? 'Encaissement à l’échéance' : 'Encaissement',
         detail: payment.method || 'Mode non précisé'
       });
     }
-    // Anciennes réservations peuvent avoir un acompte dans deposit_amount sans ligne payments.
-    // La différence est conservée avec la date de création comme date estimée, sans double comptage.
+    // Les réservations historiques peuvent conserver un acompte sans ligne payments distincte.
+    // La différence est rattachée à l'échéance du contrat, sans double comptage.
     for (const reservation of state.reservations) {
       if (reservation.status === 'cancelled') continue;
       const rows = paymentMap.get(reservation.id) || [];
@@ -162,10 +162,10 @@
         id: `legacy-${reservation.id}`,
         reservation_id: reservation.id,
         vehicle_id: reservation.vehicle_id,
-        at: reservation.start_at || reservation.created_at,
+        at: reservation.end_at || reservation.start_at || reservation.created_at,
         amount: historicUnitemized,
         kind: 'Acompte historisé',
-        detail: 'Date estimée à la création de la réservation'
+        detail: 'Montant historisé rattaché à l’échéance du contrat'
       });
     }
     return events;
@@ -195,7 +195,7 @@
     const paymentMap = paymentsByReservation();
     const cashEvents = makeCashEvents(paymentMap).filter(event => matchesPeriod(event.at, period) && (selectedVehicle === 'all' || event.vehicle_id === selectedVehicle));
     const bookings = state.reservations.filter(row => ['reserved', 'completed'].includes(row.status) && (selectedVehicle === 'all' || row.vehicle_id === selectedVehicle));
-    const periodBookings = bookings.filter(row => matchesPeriod(row.start_at, period));
+    const periodBookings = bookings.filter(row => matchesPeriod(row.end_at || row.start_at, period));
     const payoutRows = state.payouts.filter(row => matchesPeriod(row.paid_at, period) && (selectedVehicle === 'all' || row.vehicle_id === selectedVehicle));
     const rows = new Map();
     const keyFor = (date, vehicleId) => `${bucketFor(date, period)}\u0000${vehicleId || 'unknown'}`;
@@ -208,7 +208,7 @@
     cashEvents.forEach(event => { ensure(event.at, event.vehicle_id).cash += event.amount; });
     let billed = 0, ownerPeriod = 0, margin = 0, missingPeriodCosts = 0;
     for (const reservation of periodBookings) {
-      const row = ensure(reservation.start_at, reservation.vehicle_id);
+      const row = ensure(reservation.end_at || reservation.start_at, reservation.vehicle_id);
       const invoice = amount(reservation.total_amount);
       const days = reservationDays(reservation);
       const cost = ownerShareAfterDiscount(reservation, ownerRatesFor(reservation, rateMap, vehicleMap));
