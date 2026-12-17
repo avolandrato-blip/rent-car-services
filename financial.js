@@ -274,7 +274,7 @@
         fetchAll('vehicles', 'id,name,make,model,registration_number,owner_name', 'name'),
         fetchAll('vehicle_financial_terms', 'vehicle_id,owner_rate_12h_without_driver,owner_rate_24h_without_driver,owner_rate_12h_with_driver,owner_rate_24h_with_driver', 'vehicle_id'),
         fetchAll('reservations', 'id,reference,vehicle_id,customer_name,start_at,end_at,with_driver,rental_type,total_amount,deposit_amount,payment_status,status,created_at,owner_rate_12h,owner_rate_24h', 'created_at'),
-        fetchAll('payments', 'id,reservation_id,amount,method,note,paid_at,created_at,currency', 'paid_at'),
+        fetchAll('payments', 'id,reservation_id,amount,method,note,paid_at,currency', 'paid_at'),
         fetchAll('owner_payouts', 'id,vehicle_id,amount,paid_at,method,note', 'paid_at')
       ]);
       state.vehicles = vehicles; state.rates = rates; state.reservations = reservations; state.payments = payments; state.payouts = payouts;
