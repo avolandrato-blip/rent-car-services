@@ -85,3 +85,56 @@ test('les paiements automatiques à l’échéance sont inclus comme encaissemen
   assert.equal(events[0].kind, 'Encaissement à l’échéance');
   assert.equal(events[0].detail, 'non précisé');
 });
+
+
+test('la période personnalisée inclut ses deux bornes et la date de fin pilote la plage', () => {
+  const helperStart = source.indexOf('  function readFilters()');
+  const helperEnd = source.indexOf('  function render()', helperStart);
+  const elements = {
+    'period-kind': { value: 'range' }, 'period-start': { value: '2026-12-01' },
+    'period-end': { value: '2026-12-03' }
+  };
+  const context = {
+    $: id => elements[id], today: () => '2026-12-17',
+    localDate: value => String(value).slice(0, 10),
+    prettyDate: value => value
+  };
+  vm.runInNewContext(`${source.slice(helperStart, helperEnd)}; globalThis.helpers = { readFilters, matchesPeriod, dateRange };`, context);
+  const { readFilters, matchesPeriod, dateRange } = context.helpers;
+  const period = readFilters();
+  assert.deepEqual(JSON.parse(JSON.stringify(dateRange(period))), ['2026-12-01', '2026-12-03']);
+  assert.equal(matchesPeriod('2026-12-01T00:00:00', period), true);
+  assert.equal(matchesPeriod('2026-12-03T23:59:59', period), true);
+  assert.equal(matchesPeriod('2026-11-30T23:59:59', period), false);
+  assert.equal(matchesPeriod('2026-12-04T00:00:00', period), false);
+});
+
+test('les exports Excel et PDF ne contiennent que durée, facturé et encaissé comme mesures', () => {
+  const excel = source.slice(source.indexOf('async function exportExcel()'), source.indexOf('function drawPdfHeader'));
+  const pdf = source.slice(source.indexOf('async function exportPdf()'), source.indexOf("$('login-form')"));
+  assert.match(excel, /Durée \(jours\)/);
+  assert.match(excel, /Facturé \(Ar\)/);
+  assert.match(excel, /Encaissé \(Ar\)/);
+  assert.doesNotMatch(excel, /Solde propriétaires|Versements propriétaire|Part propriétaire|ownerBalances|payoutRows/);
+  assert.match(pdf, /Durée \(jours\)/);
+  assert.match(pdf, /Facturé/);
+  assert.match(pdf, /Encaissé/);
+  assert.doesNotMatch(pdf, /Part propriétaire|Versements propriétaire|ownerBalances|payoutRows/);
+});
+
+test('les paiements et acomptes historiques des réservations annulées sont exclus de la caisse', () => {
+  const payment = { id: 'p-cancelled', reservation_id: 'r-cancelled', amount: 90000, paid_at: '2026-12-10T12:00:00Z' };
+  const activePayment = { id: 'p-active', reservation_id: 'r-active', amount: 40000, paid_at: '2026-12-10T12:00:00Z' };
+  const state = { payments: [payment, activePayment], reservations: [
+    { id: 'r-cancelled', vehicle_id: 'v1', status: 'cancelled', deposit_amount: 100000 },
+    { id: 'r-active', vehicle_id: 'v2', status: 'reserved', deposit_amount: 50000, created_at: '2026-12-01T12:00:00Z' }
+  ] };
+  const cashStart = source.indexOf('function makeCashEvents(paymentMap)');
+  const cashEnd = source.indexOf('  function dateRange', cashStart);
+  const context = { state, amount: value => Number(value || 0), isClosurePayment: () => false };
+  vm.runInNewContext(`${source.slice(cashStart, cashEnd)}; globalThis.makeCashEvents = makeCashEvents;`, context);
+  const events = context.makeCashEvents(new Map([['r-cancelled', [payment]], ['r-active', [activePayment]]]));
+  assert.equal(events.length, 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(events.map(event => event.amount).sort((a, b) => a - b))), [10000, 40000]);
+  assert.ok(events.every(event => event.reservation_id !== 'r-cancelled'));
+});

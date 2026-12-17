@@ -62,12 +62,14 @@
     const kind = $('period-kind').value;
     if (kind === 'month') return { kind, value: $('period-month').value || today().slice(0, 7) };
     if (kind === 'year') return { kind, value: String($('period-year').value || today().slice(0, 4)) };
+    if (kind === 'range') return { kind, start: $('period-start').value || today(), end: $('period-end').value || today() };
     return { kind: 'day', value: $('period-date').value || today() };
   }
 
   function matchesPeriod(value, period) {
     const key = localDate(value);
     if (!key) return false;
+    if (period.kind === 'range') return key >= period.start && key <= period.end;
     return period.kind === 'year' ? key.startsWith(`${period.value}-`) : period.kind === 'month' ? key.startsWith(`${period.value}-`) : key === period.value;
   }
 
@@ -133,12 +135,15 @@
 
   function makeCashEvents(paymentMap) {
     const events = [];
+    const reservationMap = new Map(state.reservations.map(row => [row.id, row]));
     for (const payment of state.payments) {
+      const reservation = reservationMap.get(payment.reservation_id);
+      if (reservation?.status === 'cancelled') continue;
       const paymentAtExpiry = isClosurePayment(payment);
       events.push({
         id: payment.id,
         reservation_id: payment.reservation_id,
-        vehicle_id: state.reservations.find(row => row.id === payment.reservation_id)?.vehicle_id,
+        vehicle_id: reservation?.vehicle_id,
         at: payment.paid_at || payment.created_at,
         amount: amount(payment.amount),
         kind: paymentAtExpiry ? 'Encaissement à l’échéance' : 'Encaissement',
@@ -148,6 +153,7 @@
     // Anciennes réservations peuvent avoir un acompte dans deposit_amount sans ligne payments.
     // La différence est conservée avec la date de création comme date estimée, sans double comptage.
     for (const reservation of state.reservations) {
+      if (reservation.status === 'cancelled') continue;
       const rows = paymentMap.get(reservation.id) || [];
       const sumRows = rows.reduce((sum, payment) => sum + amount(payment.amount), 0);
       const historicUnitemized = Math.max(0, amount(reservation.deposit_amount) - sumRows);
@@ -165,6 +171,7 @@
   }
 
   function dateRange(period) {
+    if (period.kind === 'range') return [period.start, period.end];
     if (period.kind === 'day') return [period.value, period.value];
     if (period.kind === 'month') {
       const [year, month] = period.value.split('-').map(Number);
@@ -177,6 +184,11 @@
   function render() {
     const period = readFilters();
     const selectedVehicle = $('vehicle-filter').value || 'all';
+    if (period.kind === 'range' && period.end < period.start) {
+      $('export-excel').disabled = true; $('export-pdf').disabled = true;
+      showStatus('La date de fin doit être égale ou postérieure à la date de début.', 'error');
+      return;
+    }
     const vehicleMap = new Map(state.vehicles.map(vehicle => [vehicle.id, vehicle]));
     const rateMap = new Map(state.rates.map(rate => [rate.vehicle_id, rate]));
     const paymentMap = paymentsByReservation();
@@ -218,8 +230,8 @@
     renderOverdue(bookings, paymentMap);
 
     const [from, to] = dateRange(period);
-    const periodDescription = period.kind === 'day' ? prettyDate(`${period.value}T12:00:00`) : period.kind === 'month' ? new Date(`${period.value}-01T12:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : period.value;
-    currentReport = { period, periodDescription, selectedVehicle, cashEvents, bookings: periodBookings, payoutRows, rows: [...rows.values()], ownerBalances: ownerReport.balances, ownerPayable: ownerReport.payable, missingPastCost: ownerReport.missingPastCost, totals: { cash: cashEvents.reduce((sum, event) => sum + event.amount, 0), billed, ownerCost: ownerPeriod, margin, missingPeriodCosts } };
+    const periodDescription = period.kind === 'range' ? `Du ${prettyDate(`${period.start}T12:00:00`)} au ${prettyDate(`${period.end}T12:00:00`)}` : period.kind === 'day' ? prettyDate(`${period.value}T12:00:00`) : period.kind === 'month' ? new Date(`${period.value}-01T12:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : period.value;
+    currentReport = { period, periodDescription, selectedVehicle, cashEvents, bookings: periodBookings, payoutRows, rows: [...rows.values()], ownerBalances: ownerReport.balances, ownerPayable: ownerReport.payable, missingPastCost: ownerReport.missingPastCost, totals: { cash: cashEvents.reduce((sum, event) => sum + event.amount, 0), billed, days: periodBookings.reduce((sum, row) => sum + reservationDays(row), 0), ownerCost: ownerPeriod, margin, missingPeriodCosts } };
     ['export-excel', 'export-pdf'].forEach(id => { $(id).disabled = false; });
     showStatus(`Livre à jour · ${periodDescription} · ${cashEvents.length} mouvement(s) d’encaissement · ${periodBookings.length} réservation(s) dans la période${missingPeriodCosts ? ` · ${missingPeriodCosts} coût(s) propriétaire à compléter` : ''}.`, missingPeriodCosts ? 'warn' : '');
     $('page-status').dataset.from = from;
@@ -320,7 +332,7 @@
     }
     state.user = user;
     $('login-view').classList.add('hidden'); $('app-view').classList.remove('hidden');
-    $('period-date').value = today(); $('period-month').value = today().slice(0, 7); $('period-year').value = today().slice(0, 4); $('payout-date').value = today();
+    $('period-date').value = today(); $('period-month').value = today().slice(0, 7); $('period-year').value = today().slice(0, 4); $('period-start').value = today(); $('period-end').value = today(); $('payout-date').value = today();
     await loadData();
   }
 
@@ -366,6 +378,8 @@
     $('period-date-wrap').classList.toggle('hidden', kind !== 'day');
     $('period-month-wrap').classList.toggle('hidden', kind !== 'month');
     $('period-year-wrap').classList.toggle('hidden', kind !== 'year');
+    $('period-range-wrap').classList.toggle('hidden', kind !== 'range');
+    $('period-range-end-wrap').classList.toggle('hidden', kind !== 'range');
     render();
   }
 
@@ -409,7 +423,7 @@
 
   function reportFilename(extension, report = currentReport) {
     const vehicle = report?.selectedVehicle === 'all' ? 'toutes-voitures' : vehicleLabel(state.vehicles.find(item => item.id === report?.selectedVehicle)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const period = String(report?.period.value || today()).replace(/[^0-9-]/g, '');
+    const period = report?.period.kind === 'range' ? `${report.period.start}-au-${report.period.end}` : String(report?.period.value || today()).replace(/[^0-9-]/g, '');
     return `rapport-financier-${period}-${vehicle}.${extension}`;
   }
 
@@ -443,49 +457,19 @@
       summary.mergeCells('A3:B3'); summary.getCell('A3').value = `Voiture : ${report.selectedVehicle === 'all' ? 'Toutes les voitures' : vehicleLabel(vehicleMap.get(report.selectedVehicle))}`;
       summary.addRow([]);
       const metricStart = 5;
-      summary.addRows([
-        ['Indicateur', 'Montant (Ar)'],
-        ['Encaissements réels — y compris paiements à l’échéance', report.totals.cash],
-        ['Montant facturé', report.totals.billed],
-        ['Part propriétaire nette (tarif/jour × jours − remises)', report.totals.ownerCost],
-        ['Votre part contractuelle estimée', report.totals.margin],
-        ['Solde propriétaire à régler — locations échues', report.ownerPayable],
-        ['Réservations sans coût propriétaire complet', report.totals.missingPeriodCosts]
-      ]);
+      summary.addRows([['Indicateur', 'Valeur'], ['Durée (jours)', report.totals.days], ['Facturé (Ar)', report.totals.billed], ['Encaissé (Ar)', report.totals.cash]]);
       summary.getRow(metricStart).font = { bold: true, color: { argb: 'FFFFFFFF' } };
       summary.getRow(metricStart).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D5C8F' } };
-      for (let row = metricStart + 1; row <= metricStart + 5; row++) moneyCell(summary.getCell(row, 2));
-      summary.mergeCells('A12:B12'); summary.getCell('A12').value = 'Les remises sont déduites de la part propriétaire; votre part contractuelle reste préservée. Votre part estimée = montant facturé − part propriétaire nette des remises, avant les autres charges. Les paiements à l’échéance sont comptés comme reçus selon la règle métier confirmée; leur mode reste non précisé.';
-      summary.getCell('A12').alignment = { wrapText: true, vertical: 'top' }; summary.getRow(12).height = 36;
+      moneyCell(summary.getCell(7, 2)); moneyCell(summary.getCell(8, 2));
       const logo = await logoAsDataUrl();
       if (logo) { const imageId = workbook.addImage({ base64: logo, extension: 'png' }); summary.addImage(imageId, { tl: { col: 3.4, row: 0.2 }, ext: { width: 92, height: 92 } }); }
 
-      const detail = workbook.addWorksheet('Détail par voiture');
-      detail.columns = [{ header: 'Période', key: 'period', width: 22 }, { header: 'Voiture', key: 'vehicle', width: 30 }, { header: 'Jours facturés', key: 'days', width: 16 }, { header: 'Encaissements réels (Ar)', key: 'cash', width: 23 }, { header: 'Facturé (Ar)', key: 'billed', width: 18 }, { header: 'Part propriétaire nette après remises (Ar)', key: 'cost', width: 37 }, { header: 'Versements propriétaire (Ar)', key: 'payout', width: 25 }, { header: 'Votre part contractuelle estimée (Ar)', key: 'margin', width: 32 }, { header: 'Coûts incomplets', key: 'missing', width: 18 }];
-      detail.addRows(filteredLedgerRows(report).map(row => ({ period: bucketLabel(row.bucket, report.period), vehicle: vehicleLabel(vehicleMap.get(row.vehicleId)), days: row.days, cash: row.cash, billed: row.billed, cost: row.ownerCost, payout: row.payout, margin: row.margin, missing: row.missingCost ? 'Oui' : 'Non' })));
+      const detail = workbook.addWorksheet('Détail');
+      detail.columns = [{ header: 'Période', key: 'period', width: 22 }, { header: 'Voiture', key: 'vehicle', width: 30 }, { header: 'Durée (jours)', key: 'days', width: 16 }, { header: 'Facturé (Ar)', key: 'billed', width: 18 }, { header: 'Encaissé (Ar)', key: 'cash', width: 20 }];
+      detail.addRows(filteredLedgerRows(report).map(row => ({ period: bucketLabel(row.bucket, report.period), vehicle: vehicleLabel(vehicleMap.get(row.vehicleId)), days: row.days, billed: row.billed, cash: row.cash })));
       detail.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }; detail.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D5C8F' } }; detail.views = [{ state: 'frozen', ySplit: 1 }];
-      for (let row = 2; row <= detail.rowCount; row++) for (let col = 4; col <= 8; col++) moneyCell(detail.getCell(row, col));
-      if (detail.rowCount > 1) detail.autoFilter = { from: 'A1', to: `I${detail.rowCount}` };
-
-      const cash = workbook.addWorksheet('Encaissements');
-      cash.columns = [{ header: 'Date', key: 'date', width: 18 }, { header: 'Voiture', key: 'vehicle', width: 30 }, { header: 'Type', key: 'kind', width: 22 }, { header: 'Mode / détail', key: 'detail', width: 40 }, { header: 'Montant (Ar)', key: 'amount', width: 20 }];
-      cash.addRows(report.cashEvents.map(row => ({ date: row.at ? new Date(row.at).toLocaleString('fr-FR') : '—', vehicle: vehicleLabel(vehicleMap.get(row.vehicle_id)), kind: row.kind, detail: row.detail, amount: row.amount })));
-      cash.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }; cash.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D5C8F' } }; cash.views = [{ state: 'frozen', ySplit: 1 }];
-      for (let row = 2; row <= cash.rowCount; row++) moneyCell(cash.getCell(row, 5));
-      if (cash.rowCount > 1) cash.autoFilter = { from: 'A1', to: `E${cash.rowCount}` };
-
-      const owners = workbook.addWorksheet('Solde propriétaires');
-      owners.columns = [{ header: 'Voiture', key: 'vehicle', width: 30 }, { header: 'Propriétaire', key: 'owner', width: 28 }, { header: 'Part échue nette après remises (Ar)', key: 'earned', width: 36 }, { header: 'Versements (Ar)', key: 'paid', width: 20 }, { header: 'Solde net (Ar)', key: 'due', width: 20 }];
-      owners.addRows(report.ownerBalances.map(row => ({ vehicle: vehicleLabel(row.vehicle), owner: row.vehicle.owner_name || 'Non renseigné', earned: row.earned, paid: row.payout, due: row.due })));
-      owners.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }; owners.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D5C8F' } };
-      for (let row = 2; row <= owners.rowCount; row++) for (let col = 3; col <= 5; col++) moneyCell(owners.getCell(row, col));
-
-      const payouts = workbook.addWorksheet('Versements propriétaire');
-      payouts.columns = [{ header: 'Date', key: 'date', width: 18 }, { header: 'Voiture', key: 'vehicle', width: 30 }, { header: 'Propriétaire', key: 'owner', width: 28 }, { header: 'Mode', key: 'method', width: 20 }, { header: 'Note / référence', key: 'note', width: 38 }, { header: 'Montant (Ar)', key: 'amount', width: 20 }];
-      payouts.addRows(report.payoutRows.map(row => ({ date: row.paid_at ? new Date(row.paid_at).toLocaleString('fr-FR') : '—', vehicle: vehicleLabel(vehicleMap.get(row.vehicle_id) || { name: row.vehicle_name }), owner: row.owner_name || vehicleMap.get(row.vehicle_id)?.owner_name || 'Non renseigné', method: row.method || '—', note: row.note || '—', amount: amount(row.amount) })));
-      payouts.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }; payouts.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D5C8F' } }; payouts.views = [{ state: 'frozen', ySplit: 1 }];
-      for (let row = 2; row <= payouts.rowCount; row++) moneyCell(payouts.getCell(row, 6));
-      if (payouts.rowCount > 1) payouts.autoFilter = { from: 'A1', to: `F${payouts.rowCount}` };
+      for (let row = 2; row <= detail.rowCount; row++) { moneyCell(detail.getCell(row, 4)); moneyCell(detail.getCell(row, 5)); }
+      if (detail.rowCount > 1) detail.autoFilter = { from: 'A1', to: `E${detail.rowCount}` };
 
       const buffer = await workbook.xlsx.writeBuffer();
       downloadBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), reportFilename('xlsx', report));
@@ -517,26 +501,13 @@
       const logo = await logoAsDataUrl();
       const vehicleMap = new Map(state.vehicles.map(vehicle => [vehicle.id, vehicle]));
       const tableOptions = { theme: 'grid', margin: { top: 37, left: 14, right: 14, bottom: 16 }, styles: { font: 'helvetica', fontSize: 8, cellPadding: 2.5, overflow: 'linebreak' }, headStyles: { fillColor: [13, 92, 143], textColor: 255 }, alternateRowStyles: { fillColor: [244, 247, 250] }, didDrawPage: () => drawPdfHeader(doc, logo, report) };
-      doc.autoTable({ ...tableOptions, startY: 37, head: [['Indicateur', 'Montant']], body: [
-        ['Encaissements réels (y compris paiements à l’échéance)', money(report.totals.cash)],
-        ['Montant facturé', money(report.totals.billed)],
-        ['Part propriétaire nette (tarif/jour × jours − remises)', money(report.totals.ownerCost)],
-        ['Votre part contractuelle estimée', money(report.totals.margin)],
-        ['Solde propriétaire à régler — locations échues', money(report.ownerPayable)],
-        ['Réservations sans coût propriétaire complet', String(report.totals.missingPeriodCosts)]
-      ], tableWidth: 125 });
-      let y = (doc.lastAutoTable?.finalY || 75) + 8;
-      doc.autoTable({ ...tableOptions, startY: y, head: [['Période', 'Voiture', 'Jours', 'Encaissements', 'Facturé', 'Part propriétaire nette après remises', 'Versements propriétaire', 'Votre part contractuelle estimée']], body: filteredLedgerRows(report).map(row => [bucketLabel(row.bucket, report.period), vehicleLabel(vehicleMap.get(row.vehicleId)), String(row.days), money(row.cash), money(row.billed), row.missingCost ? `${money(row.ownerCost)}*` : money(row.ownerCost), money(row.payout), row.missingCost ? `${money(row.margin)}*` : money(row.margin)]) });
-      y = (doc.lastAutoTable?.finalY || y) + 8;
-      doc.autoTable({ ...tableOptions, startY: y, head: [['Voiture', 'Propriétaire', 'Part échue (tarif/jour × jours)', 'Versements', 'Solde net']], body: report.ownerBalances.map(row => [vehicleLabel(row.vehicle), row.vehicle.owner_name || 'Non renseigné', money(row.earned), money(row.payout), money(row.due)]) });
-      const payoutEntries = report.payoutRows.map(row => [row.paid_at ? new Date(row.paid_at).toLocaleString('fr-FR') : '—', vehicleLabel(vehicleMap.get(row.vehicle_id) || { name: row.vehicle_name }), row.owner_name || vehicleMap.get(row.vehicle_id)?.owner_name || 'Non renseigné', row.method || '—', row.note || '—', money(row.amount)]);
-      doc.autoTable({ ...tableOptions, startY: (doc.lastAutoTable?.finalY || 35) + 8, head: [['Date', 'Voiture', 'Propriétaire', 'Mode', 'Note / référence', 'Montant']], body: payoutEntries.length ? payoutEntries : [['—', '—', '—', '—', 'Aucun versement sur cette période', money(0)]] });
-      const cashEntries = report.cashEvents.map(row => [row.at ? new Date(row.at).toLocaleString('fr-FR') : '—', vehicleLabel(vehicleMap.get(row.vehicle_id)), row.kind, row.detail, money(row.amount)]);
-      doc.autoTable({ ...tableOptions, startY: (doc.lastAutoTable?.finalY || 35) + 8, head: [['Date', 'Voiture', 'Type', 'Détail / mode', 'Montant']], body: cashEntries.length ? cashEntries : [['—', '—', 'Aucun encaissement', '—', money(0)]] });
-      if (report.missingPeriodCosts || report.missingPastCost) {
-        const noteY = (doc.lastAutoTable?.finalY || 35) + 6;
-        if (noteY < 195) { doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(120, 82, 0); doc.text('* Certains tarifs propriétaire journaliers sont incomplets; la commission affichée est partielle.', 14, noteY); }
-      }
+      doc.autoTable({ ...tableOptions, startY: 37, head: [['Indicateur', 'Valeur']], body: [
+        ['Durée (jours)', String(report.totals.days)],
+        ['Facturé', money(report.totals.billed)],
+        ['Encaissé', money(report.totals.cash)]
+      ], tableWidth: 100 });
+      const y = (doc.lastAutoTable?.finalY || 75) + 8;
+      doc.autoTable({ ...tableOptions, startY: y, head: [['Période', 'Voiture', 'Durée (jours)', 'Facturé', 'Encaissé']], body: filteredLedgerRows(report).map(row => [bucketLabel(row.bucket, report.period), vehicleLabel(vehicleMap.get(row.vehicleId)), String(row.days), money(row.billed), money(row.cash)]) });
       doc.save(reportFilename('pdf', report));
       showStatus('Rapport PDF exporté avec le logo du site et les filtres sélectionnés.', 'success');
     } catch (error) { showStatus(`Export PDF impossible : ${error.message || error}`, 'error'); }
@@ -555,7 +526,7 @@
   $('export-excel').addEventListener('click', exportExcel);
   $('export-pdf').addEventListener('click', exportPdf);
   $('period-kind').addEventListener('change', changePeriodVisibility);
-  ['period-date', 'period-month', 'period-year', 'vehicle-filter'].forEach(id => $(id).addEventListener('change', render));
+  ['period-date', 'period-month', 'period-year', 'period-start', 'period-end', 'vehicle-filter'].forEach(id => $(id).addEventListener('change', render));
   $('payout-form').addEventListener('submit', savePayout);
   $('close-overdue').addEventListener('click', closeOverdue);
   db.auth.onAuthStateChange((event, session) => {

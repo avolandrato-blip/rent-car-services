@@ -41,10 +41,12 @@
     <section class="card">
       <div class="section-head"><div><h2>Période et véhicule</h2><p class="muted">Les encaissements suivent la date de paiement; les soldes échus sont datés à la fin de location selon la règle métier confirmée. Une remise diminue la part du propriétaire; votre part contractuelle est préservée. Votre commission estimée correspond au montant facturé moins la part propriétaire nette des remises, avant les autres charges.</p></div></div>
       <div class="filters">
-        <div class="field"><label for="period-kind">Vue</label><select id="period-kind"><option value="day">Quotidienne</option><option value="month">Mensuelle</option><option value="year">Annuelle</option></select></div>
+        <div class="field"><label for="period-kind">Vue</label><select id="period-kind"><option value="day">Quotidienne</option><option value="month">Mensuelle</option><option value="year">Annuelle</option><option value="range">Dates personnalisées</option></select></div>
         <div class="field" id="period-date-wrap"><label for="period-date">Date</label><input id="period-date" type="date"></div>
         <div class="field hidden" id="period-month-wrap"><label for="period-month">Mois</label><input id="period-month" type="month"></div>
         <div class="field hidden" id="period-year-wrap"><label for="period-year">Année</label><input id="period-year" type="number" min="2000" max="2100" step="1"></div>
+        <div class="field hidden" id="period-range-wrap"><label for="period-start">Date de début</label><input id="period-start" type="date"></div>
+        <div class="field hidden" id="period-range-end-wrap"><label for="period-end">Date de fin</label><input id="period-end" type="date"></div>
         <div class="field"><label for="vehicle-filter">Voiture</label><select id="vehicle-filter"><option value="all">Toutes les voitures</option></select></div>
       </div>
     </section>
@@ -94,6 +96,6 @@
       <div id="payout-history" class="table-wrap"></div>
     </section>
   </main>
-  <script src="financial.js?v=20261217-owner-discount-allocation"></script>
+  <script src="financial.js?v=20261217-custom-range-export-cancelled-filter"></script>
 </body>
 </html>
