@@ -16,6 +16,13 @@
     if (model && !$('v-fleet-group')) model.insertAdjacentHTML('afterend', '<div class="field"><label>Groupe de flotte (facultatif)</label><input id="v-fleet-group" placeholder="Ex. Kia Morning automatique"><small class="field-note">Utilise exactement le même nom sur toutes les unités comparables pour les regrouper au calendrier.</small></div>');
     const owner = $('v-owner-phone')?.closest('.field');
     if (owner && !$('v-owner-whatsapp-enabled')) owner.insertAdjacentHTML('beforeend', '<label class="checkbox-line" style="margin-top:8px"><input id="v-owner-whatsapp-enabled" type="checkbox"> Rediriger les demandes vers le WhatsApp du propriétaire</label><small class="field-note">Si cochée, le client remplit une demande courte puis WhatsApp s’ouvre vers ce numéro.</small>');
+    [['v-owner-rate-24h-without-driver', 'Tarif propriétaire par jour — sans chauffeur (base 24 h, Ar)'], ['v-owner-rate-24h-with-driver', 'Tarif propriétaire par jour — avec chauffeur (base 24 h, Ar)']].forEach(([id, text]) => {
+      const label = $(id)?.closest('.field')?.querySelector('label');
+      if (label) label.textContent = text;
+    });
+    const ownerHeading = [...document.querySelectorAll('#vehicle-form h3')].find(node => node.textContent.includes('Tarifs propriétaire'));
+    const ownerNote = ownerHeading?.parentElement?.querySelector('.field-note');
+    if (ownerNote) ownerNote.textContent = 'Le livre de comptes multiplie le tarif propriétaire par jour (24 h) par les jours facturés de chaque réservation. Le tarif 12 h reste disponible pour une demi-journée si aucun tarif journalier n’est renseigné.';
   }
   function updateClientDriverLabel() {
     const select = $('booking-vehicle'); const checkbox = $('booking-driver'); if (!select || !checkbox) return;

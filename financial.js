@@ -101,18 +101,25 @@
     };
   }
 
+  function reservationDays(reservation) {
+    const savedDays = Number(reservation.days);
+    if (Number.isFinite(savedDays) && savedDays > 0) return Math.ceil(savedDays);
+    const start = new Date(reservation.start_at).getTime();
+    const end = new Date(reservation.end_at).getTime();
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0;
+    return Math.max(1, Math.ceil((end - start) / 86400000));
+  }
+
   function ownerCost(reservation, rates) {
     const rate12 = amount(rates.rate12), rate24 = amount(rates.rate24);
     const start = new Date(reservation.start_at).getTime();
     const end = new Date(reservation.end_at).getTime();
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || rate12 <= 0) return null;
-    const hours = Math.max(1, Math.ceil((end - start) / 3600000));
-    if (hours <= 12) return rate12;
-    if (rate24 <= 0) return null;
-    if (hours <= 24) return rate24;
-    if (hours <= 36) return rate24 + rate12;
-    if (hours <= 48) return rate24 * 2;
-    return Math.ceil(hours / 24) * rate24;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+    const days = reservationDays(reservation);
+    if (!days) return null;
+    if (rate24 > 0) return rate24 * days;
+    const hours = Math.ceil((end - start) / 3600000);
+    return days === 1 && hours <= 12 && rate12 > 0 ? rate12 : null;
   }
 
   function makeCashEvents(paymentMap) {
@@ -171,7 +178,7 @@
     const keyFor = (date, vehicleId) => `${bucketFor(date, period)}\u0000${vehicleId || 'unknown'}`;
     const ensure = (date, vehicleId) => {
       const key = keyFor(date, vehicleId);
-      if (!rows.has(key)) rows.set(key, { bucket: bucketFor(date, period), vehicleId, cash: 0, billed: 0, ownerCost: 0, margin: 0, payout: 0, bookings: 0, missingCost: 0 });
+      if (!rows.has(key)) rows.set(key, { bucket: bucketFor(date, period), vehicleId, cash: 0, billed: 0, ownerCost: 0, margin: 0, payout: 0, bookings: 0, days: 0, missingCost: 0 });
       return rows.get(key);
     };
 
@@ -180,9 +187,11 @@
     for (const reservation of periodBookings) {
       const row = ensure(reservation.start_at, reservation.vehicle_id);
       const invoice = amount(reservation.total_amount);
+      const days = reservationDays(reservation);
       const cost = ownerCost(reservation, ownerRatesFor(reservation, rateMap, vehicleMap));
       row.billed += invoice;
       row.bookings += 1;
+      row.days += days;
       billed += invoice;
       if (cost === null) { row.missingCost += 1; missingPeriodCosts += 1; }
       else { row.ownerCost += cost; row.margin += invoice - cost; ownerPeriod += cost; margin += invoice - cost; }
@@ -228,8 +237,8 @@
     $('metric-owner-total').className = payable > 0 ? 'metric-value amber' : 'metric-value green';
     const host = $('owner-balances');
     if (!balances.length) host.innerHTML = '<div class="empty">Aucun solde propriétaire calculable pour les locations échues.</div>';
-    else host.innerHTML = `<table class="table"><thead><tr><th>Voiture / propriétaire</th><th class="num">Coût locations échues</th><th class="num">Versements enregistrés</th><th class="num">Solde net</th></tr></thead><tbody>${balances.map(row => `<tr><td><span class="row-title">${escapeHtml(vehicleLabel(row.vehicle))}</span><br><span class="small">${escapeHtml(row.vehicle.owner_name || 'Propriétaire non renseigné')}</span></td><td class="num">${money(row.earned)}</td><td class="num">${money(row.payout)}</td><td class="num"><strong class="${row.due > 0 ? 'metric-value amber' : 'metric-value green'}" style="font-size:14px">${money(row.due)}</strong></td></tr>`).join('')}</tbody></table>`;
-    if (missingPastCost) host.insertAdjacentHTML('beforeend', `<p class="notice warn">${missingPastCost} réservation(s) échue(s) n’ont pas de tarif propriétaire complet ; elles ne sont pas incluses dans ce solde. Complétez les tarifs propriétaire de chaque voiture et actualisez.</p>`);
+    else host.innerHTML = `<table class="table"><thead><tr><th>Voiture / propriétaire</th><th class="num">Part échue (tarif/jour × jours)</th><th class="num">Versements enregistrés</th><th class="num">Solde net</th></tr></thead><tbody>${balances.map(row => `<tr><td><span class="row-title">${escapeHtml(vehicleLabel(row.vehicle))}</span><br><span class="small">${escapeHtml(row.vehicle.owner_name || 'Propriétaire non renseigné')}</span></td><td class="num">${money(row.earned)}</td><td class="num">${money(row.payout)}</td><td class="num"><strong class="${row.due > 0 ? 'metric-value amber' : 'metric-value green'}" style="font-size:14px">${money(row.due)}</strong></td></tr>`).join('')}</tbody></table>`;
+    if (missingPastCost) host.insertAdjacentHTML('beforeend', `<p class="notice warn">${missingPastCost} réservation(s) échue(s) n’ont pas de tarif propriétaire journalier complet ; elles ne sont pas incluses dans ce solde. Complétez les tarifs propriétaire de chaque voiture et actualisez.</p>`);
     return { balances, payable, missingPastCost };
   }
 
@@ -237,7 +246,7 @@
     const host = $('ledger-table');
     const values = [...rows.values()].sort((a, b) => a.bucket.localeCompare(b.bucket) || vehicleLabel(vehicleMap.get(a.vehicleId)).localeCompare(vehicleLabel(vehicleMap.get(b.vehicleId)), 'fr'));
     if (!values.length) { host.innerHTML = '<div class="empty">Aucun mouvement ou réservation pour cette période.</div>'; return; }
-    host.innerHTML = `<table class="table"><thead><tr><th>Période</th><th>Voiture</th><th class="num">Encaissements</th><th class="num">Facturé</th><th class="num">Coût propriétaire</th><th class="num">Versements propriétaire</th><th class="num">Marge estimée</th></tr></thead><tbody>${values.map(row => `<tr><td>${escapeHtml(bucketLabel(row.bucket, period))}${row.bookings ? `<br><span class="small">${row.bookings} réservation(s)</span>` : ''}</td><td>${escapeHtml(vehicleLabel(vehicleMap.get(row.vehicleId)))}</td><td class="num">${money(row.cash)}</td><td class="num">${money(row.billed)}</td><td class="num">${row.missingCost ? `${money(row.ownerCost)}*` : money(row.ownerCost)}</td><td class="num">${money(row.payout)}</td><td class="num"><strong>${row.missingCost ? `${money(row.margin)}*` : money(row.margin)}</strong></td></tr>`).join('')}</tbody></table>${values.some(row => row.missingCost) ? '<p class="small">* Marge partielle : renseignez le tarif propriétaire manquant pour obtenir un calcul complet.</p>' : ''}`;
+    host.innerHTML = `<table class="table"><thead><tr><th>Période</th><th>Voiture</th><th class="num">Jours facturés</th><th class="num">Encaissements</th><th class="num">Facturé</th><th class="num">Part propriétaire (tarif/jour × jours)</th><th class="num">Versements propriétaire</th><th class="num">Commission estimée</th></tr></thead><tbody>${values.map(row => `<tr><td>${escapeHtml(bucketLabel(row.bucket, period))}${row.bookings ? `<br><span class="small">${row.bookings} réservation(s)</span>` : ''}</td><td>${escapeHtml(vehicleLabel(vehicleMap.get(row.vehicleId)))}</td><td class="num">${row.days}</td><td class="num">${money(row.cash)}</td><td class="num">${money(row.billed)}</td><td class="num">${row.missingCost ? `${money(row.ownerCost)}*` : money(row.ownerCost)}</td><td class="num">${money(row.payout)}</td><td class="num"><strong>${row.missingCost ? `${money(row.margin)}*` : money(row.margin)}</strong></td></tr>`).join('')}</tbody></table>${values.some(row => row.missingCost) ? '<p class="small">* Commission partielle : renseignez le tarif propriétaire journalier manquant pour obtenir un calcul complet.</p>' : ''}`;
   }
 
   function renderPayoutHistory(vehicleMap) {
@@ -273,7 +282,7 @@
       const [vehicles, rates, reservations, payments, payouts] = await Promise.all([
         fetchAll('vehicles', 'id,name,make,model,registration_number,owner_name', 'name'),
         fetchAll('vehicle_financial_terms', 'vehicle_id,owner_rate_12h_without_driver,owner_rate_24h_without_driver,owner_rate_12h_with_driver,owner_rate_24h_with_driver', 'vehicle_id'),
-        fetchAll('reservations', 'id,reference,vehicle_id,customer_name,start_at,end_at,with_driver,rental_type,total_amount,deposit_amount,payment_status,status,created_at,owner_rate_12h,owner_rate_24h', 'created_at'),
+        fetchAll('reservations', 'id,reference,vehicle_id,customer_name,start_at,end_at,days,with_driver,rental_type,total_amount,deposit_amount,payment_status,status,created_at,owner_rate_12h,owner_rate_24h', 'created_at'),
         fetchAll('payments', 'id,reservation_id,amount,method,note,paid_at,currency', 'paid_at'),
         fetchAll('owner_payouts', 'id,vehicle_id,amount,paid_at,method,note', 'paid_at')
       ]);
@@ -428,25 +437,25 @@
         ['Indicateur', 'Montant (Ar)'],
         ['Encaissements réels — hors clôtures administratives', report.totals.cash],
         ['Montant facturé', report.totals.billed],
-        ['Coût propriétaire — locations de la période', report.totals.ownerCost],
-        ['Marge estimée (facturé − coût propriétaire)', report.totals.margin],
+        ['Part propriétaire — tarif journalier × jours facturés', report.totals.ownerCost],
+        ['Commission estimée (facturé − part propriétaire)', report.totals.margin],
         ['Solde propriétaire à régler — locations échues', report.ownerPayable],
         ['Réservations sans coût propriétaire complet', report.totals.missingPeriodCosts]
       ]);
       summary.getRow(metricStart).font = { bold: true, color: { argb: 'FFFFFFFF' } };
       summary.getRow(metricStart).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D5C8F' } };
       for (let row = metricStart + 1; row <= metricStart + 5; row++) moneyCell(summary.getCell(row, 2));
-      summary.mergeCells('A12:B12'); summary.getCell('A12').value = 'La marge est une estimation avant les autres charges. Les régularisations de clôture ne sont pas des encaissements.';
+      summary.mergeCells('A12:B12'); summary.getCell('A12').value = 'La commission estimée = montant facturé − tarif propriétaire journalier × jours facturés, avant les autres charges. Les régularisations de clôture ne sont pas des encaissements.';
       summary.getCell('A12').alignment = { wrapText: true, vertical: 'top' }; summary.getRow(12).height = 36;
       const logo = await logoAsDataUrl();
       if (logo) { const imageId = workbook.addImage({ base64: logo, extension: 'png' }); summary.addImage(imageId, { tl: { col: 3.4, row: 0.2 }, ext: { width: 92, height: 92 } }); }
 
       const detail = workbook.addWorksheet('Détail par voiture');
-      detail.columns = [{ header: 'Période', key: 'period', width: 22 }, { header: 'Voiture', key: 'vehicle', width: 30 }, { header: 'Encaissements réels (Ar)', key: 'cash', width: 23 }, { header: 'Facturé (Ar)', key: 'billed', width: 18 }, { header: 'Coût propriétaire (Ar)', key: 'cost', width: 23 }, { header: 'Versements propriétaire (Ar)', key: 'payout', width: 25 }, { header: 'Marge estimée (Ar)', key: 'margin', width: 21 }, { header: 'Coûts incomplets', key: 'missing', width: 18 }];
-      detail.addRows(filteredLedgerRows(report).map(row => ({ period: bucketLabel(row.bucket, report.period), vehicle: vehicleLabel(vehicleMap.get(row.vehicleId)), cash: row.cash, billed: row.billed, cost: row.ownerCost, payout: row.payout, margin: row.margin, missing: row.missingCost ? 'Oui' : 'Non' })));
+      detail.columns = [{ header: 'Période', key: 'period', width: 22 }, { header: 'Voiture', key: 'vehicle', width: 30 }, { header: 'Jours facturés', key: 'days', width: 16 }, { header: 'Encaissements réels (Ar)', key: 'cash', width: 23 }, { header: 'Facturé (Ar)', key: 'billed', width: 18 }, { header: 'Part propriétaire — tarif/jour × jours (Ar)', key: 'cost', width: 33 }, { header: 'Versements propriétaire (Ar)', key: 'payout', width: 25 }, { header: 'Commission estimée (Ar)', key: 'margin', width: 24 }, { header: 'Coûts incomplets', key: 'missing', width: 18 }];
+      detail.addRows(filteredLedgerRows(report).map(row => ({ period: bucketLabel(row.bucket, report.period), vehicle: vehicleLabel(vehicleMap.get(row.vehicleId)), days: row.days, cash: row.cash, billed: row.billed, cost: row.ownerCost, payout: row.payout, margin: row.margin, missing: row.missingCost ? 'Oui' : 'Non' })));
       detail.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }; detail.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D5C8F' } }; detail.views = [{ state: 'frozen', ySplit: 1 }];
-      for (let row = 2; row <= detail.rowCount; row++) for (let col = 3; col <= 7; col++) moneyCell(detail.getCell(row, col));
-      if (detail.rowCount > 1) detail.autoFilter = { from: 'A1', to: `H${detail.rowCount}` };
+      for (let row = 2; row <= detail.rowCount; row++) for (let col = 4; col <= 8; col++) moneyCell(detail.getCell(row, col));
+      if (detail.rowCount > 1) detail.autoFilter = { from: 'A1', to: `I${detail.rowCount}` };
 
       const cash = workbook.addWorksheet('Encaissements');
       cash.columns = [{ header: 'Date', key: 'date', width: 18 }, { header: 'Voiture', key: 'vehicle', width: 30 }, { header: 'Type', key: 'kind', width: 22 }, { header: 'Mode / détail', key: 'detail', width: 40 }, { header: 'Montant (Ar)', key: 'amount', width: 20 }];
@@ -456,7 +465,7 @@
       if (cash.rowCount > 1) cash.autoFilter = { from: 'A1', to: `E${cash.rowCount}` };
 
       const owners = workbook.addWorksheet('Solde propriétaires');
-      owners.columns = [{ header: 'Voiture', key: 'vehicle', width: 30 }, { header: 'Propriétaire', key: 'owner', width: 28 }, { header: 'Coût locations échues (Ar)', key: 'earned', width: 25 }, { header: 'Versements (Ar)', key: 'paid', width: 20 }, { header: 'Solde net (Ar)', key: 'due', width: 20 }];
+      owners.columns = [{ header: 'Voiture', key: 'vehicle', width: 30 }, { header: 'Propriétaire', key: 'owner', width: 28 }, { header: 'Part échue — tarif/jour × jours (Ar)', key: 'earned', width: 33 }, { header: 'Versements (Ar)', key: 'paid', width: 20 }, { header: 'Solde net (Ar)', key: 'due', width: 20 }];
       owners.addRows(report.ownerBalances.map(row => ({ vehicle: vehicleLabel(row.vehicle), owner: row.vehicle.owner_name || 'Non renseigné', earned: row.earned, paid: row.payout, due: row.due })));
       owners.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }; owners.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D5C8F' } };
       for (let row = 2; row <= owners.rowCount; row++) for (let col = 3; col <= 5; col++) moneyCell(owners.getCell(row, col));
@@ -501,22 +510,22 @@
       doc.autoTable({ ...tableOptions, startY: 37, head: [['Indicateur', 'Montant']], body: [
         ['Encaissements réels (hors régularisations)', money(report.totals.cash)],
         ['Montant facturé', money(report.totals.billed)],
-        ['Coût propriétaire — période', money(report.totals.ownerCost)],
-        ['Marge estimée (facturé − coût propriétaire)', money(report.totals.margin)],
+        ['Part propriétaire — tarif journalier × jours facturés', money(report.totals.ownerCost)],
+        ['Commission estimée (facturé − part propriétaire)', money(report.totals.margin)],
         ['Solde propriétaire à régler — locations échues', money(report.ownerPayable)],
         ['Réservations sans coût propriétaire complet', String(report.totals.missingPeriodCosts)]
       ], tableWidth: 125 });
       let y = (doc.lastAutoTable?.finalY || 75) + 8;
-      doc.autoTable({ ...tableOptions, startY: y, head: [['Période', 'Voiture', 'Encaissements', 'Facturé', 'Coût propriétaire', 'Versements propriétaire', 'Marge estimée']], body: filteredLedgerRows(report).map(row => [bucketLabel(row.bucket, report.period), vehicleLabel(vehicleMap.get(row.vehicleId)), money(row.cash), money(row.billed), row.missingCost ? `${money(row.ownerCost)}*` : money(row.ownerCost), money(row.payout), row.missingCost ? `${money(row.margin)}*` : money(row.margin)]) });
+      doc.autoTable({ ...tableOptions, startY: y, head: [['Période', 'Voiture', 'Jours', 'Encaissements', 'Facturé', 'Part propriétaire (tarif/jour × jours)', 'Versements propriétaire', 'Commission estimée']], body: filteredLedgerRows(report).map(row => [bucketLabel(row.bucket, report.period), vehicleLabel(vehicleMap.get(row.vehicleId)), String(row.days), money(row.cash), money(row.billed), row.missingCost ? `${money(row.ownerCost)}*` : money(row.ownerCost), money(row.payout), row.missingCost ? `${money(row.margin)}*` : money(row.margin)]) });
       y = (doc.lastAutoTable?.finalY || y) + 8;
-      doc.autoTable({ ...tableOptions, startY: y, head: [['Voiture', 'Propriétaire', 'Coût des locations échues', 'Versements', 'Solde net']], body: report.ownerBalances.map(row => [vehicleLabel(row.vehicle), row.vehicle.owner_name || 'Non renseigné', money(row.earned), money(row.payout), money(row.due)]) });
+      doc.autoTable({ ...tableOptions, startY: y, head: [['Voiture', 'Propriétaire', 'Part échue (tarif/jour × jours)', 'Versements', 'Solde net']], body: report.ownerBalances.map(row => [vehicleLabel(row.vehicle), row.vehicle.owner_name || 'Non renseigné', money(row.earned), money(row.payout), money(row.due)]) });
       const payoutEntries = report.payoutRows.map(row => [row.paid_at ? new Date(row.paid_at).toLocaleString('fr-FR') : '—', vehicleLabel(vehicleMap.get(row.vehicle_id) || { name: row.vehicle_name }), row.owner_name || vehicleMap.get(row.vehicle_id)?.owner_name || 'Non renseigné', row.method || '—', row.note || '—', money(row.amount)]);
       doc.autoTable({ ...tableOptions, startY: (doc.lastAutoTable?.finalY || 35) + 8, head: [['Date', 'Voiture', 'Propriétaire', 'Mode', 'Note / référence', 'Montant']], body: payoutEntries.length ? payoutEntries : [['—', '—', '—', '—', 'Aucun versement sur cette période', money(0)]] });
       const cashEntries = report.cashEvents.map(row => [row.at ? new Date(row.at).toLocaleString('fr-FR') : '—', vehicleLabel(vehicleMap.get(row.vehicle_id)), row.kind, row.detail, money(row.amount)]);
       doc.autoTable({ ...tableOptions, startY: (doc.lastAutoTable?.finalY || 35) + 8, head: [['Date', 'Voiture', 'Type', 'Détail / mode', 'Montant']], body: cashEntries.length ? cashEntries : [['—', '—', 'Aucun encaissement', '—', money(0)]] });
       if (report.missingPeriodCosts || report.missingPastCost) {
         const noteY = (doc.lastAutoTable?.finalY || 35) + 6;
-        if (noteY < 195) { doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(120, 82, 0); doc.text('* Certains coûts propriétaire sont incomplets; la marge affichée est partielle.', 14, noteY); }
+        if (noteY < 195) { doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(120, 82, 0); doc.text('* Certains tarifs propriétaire journaliers sont incomplets; la commission affichée est partielle.', 14, noteY); }
       }
       doc.save(reportFilename('pdf', report));
       showStatus('Rapport PDF exporté avec le logo du site et les filtres sélectionnés.', 'success');
