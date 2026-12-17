@@ -6,6 +6,7 @@ Le paquet contient la page `financial.html`, son script `financial.js` et les é
 2. `20261217065700_schedule_overdue_reservation_closure.sql` — job quotidien à 00:05, heure de Madagascar.
 3. `20261217065900_restrict_overdue_reservation_closure_access.sql` — restrictions d’accès à la procédure de clôture.
 4. `20261217071300_record_overdue_balances_as_received.sql` — enregistrement des soldes à l’échéance comme paiements réels, datés de la fin de location.
+5. `20261217071800_fix_legacy_deposit_payment_status.sql` — prise en compte des acomptes historiques pour afficher correctement les réservations réglées.
 
 ## Mise en service
 
