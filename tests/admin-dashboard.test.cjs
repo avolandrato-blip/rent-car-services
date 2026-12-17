@@ -22,10 +22,26 @@ test('le nouveau dashboard admin remplace le menu visible sans supprimer les sec
   assert.match(script, /navButton\(id\)/);
   assert.match(script, /dashboard-today/);
   assert.match(html, /id="logout"/);
+  assert.match(html, /class="btn primary dashboard-finance-link" href="financial\.html"/);
   assert.match(html, /href="team\.html"/);
   assert.match(html, /href="index\.html"/);
   assert.equal((html.match(/admin-dashboard\.css\?v=/g) || []).length, 1);
   assert.equal((html.match(/admin-dashboard\.js\?v=/g) || []).length, 1);
+});
+
+test('les dates sont nommées explicitement et les boutons sont accessibles au clavier et au toucher', () => {
+  const admin = read('admin.html');
+  const financial = read('financial.html');
+  const script = read('financial.js');
+  const buttons = read('app-buttons.css');
+  assert.match(financial, /Date de fin de contrat et véhicule/);
+  assert.match(script, /<th>Date de fin de contrat<\/th>/);
+  assert.match(script, /header: 'Date de fin de contrat'/);
+  assert.match(script, /head: \[\['Date de fin de contrat'/);
+  assert.match(admin, /app-buttons\.css\?v=/);
+  assert.match(financial, /app-buttons\.css\?v=/);
+  assert.match(buttons, /min-height: 44px/);
+  assert.match(buttons, /:focus-visible/);
 });
 
 test('la confirmation d’une réservation vérifie le statut effectivement écrit', () => {

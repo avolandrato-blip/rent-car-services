@@ -1,0 +1,105 @@
+/* Boutons communs à l’administration et au livre financier. */
+#app-view .btn,
+#login-view .btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 15px;
+  border-radius: 10px;
+  font: 700 13px/1.2 "DM Sans", sans-serif;
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease,
+    box-shadow 150ms ease, transform 150ms ease;
+}
+
+#app-view .btn.primary,
+#login-view .btn.primary {
+  border: 1px solid #0d5c8f;
+  background: linear-gradient(135deg, #0d5c8f, #0b476f);
+  color: #fff;
+  box-shadow: 0 3px 9px #0d5c8f2e;
+}
+
+#app-view .btn.outline,
+#login-view .btn.outline {
+  border: 1px solid #cbd8e2;
+  background: #fff;
+  color: #16364e;
+  box-shadow: 0 2px 6px #0b1f3310;
+}
+
+#app-view .btn.danger,
+#login-view .btn.danger {
+  border: 1px solid #f0c3bf;
+  background: #fff4f2;
+  color: #a42017;
+  box-shadow: 0 2px 6px #a4201712;
+}
+
+#app-view .btn:not(:disabled):hover,
+#login-view .btn:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+#app-view .btn.primary:not(:disabled):hover,
+#login-view .btn.primary:not(:disabled):hover {
+  background: linear-gradient(135deg, #0b4e78, #083b5d);
+  box-shadow: 0 5px 12px #0d5c8f38;
+}
+
+#app-view .btn.outline:not(:disabled):hover,
+#login-view .btn.outline:not(:disabled):hover {
+  border-color: #8eafc4;
+  background: #f6fafc;
+  box-shadow: 0 4px 10px #0b1f3318;
+}
+
+#app-view .btn.danger:not(:disabled):hover,
+#login-view .btn.danger:not(:disabled):hover {
+  border-color: #dc8d86;
+  background: #ffebe8;
+}
+
+#app-view .btn:active,
+#login-view .btn:active {
+  transform: translateY(0);
+}
+
+#app-view .btn:disabled,
+#login-view .btn:disabled {
+  opacity: .58;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+#app-view button:focus-visible,
+#app-view a.btn:focus-visible,
+#login-view button:focus-visible,
+#login-view a.btn:focus-visible {
+  outline: 3px solid #d9a441;
+  outline-offset: 3px;
+}
+
+#app-view .nav button {
+  min-height: 44px;
+}
+
+#app-view .dashboard-shortcuts button,
+#app-view .dashboard-manage button {
+  min-height: 44px;
+}
+
+@media (max-width: 620px) {
+  #app-view .btn,
+  #login-view .btn {
+    min-height: 46px;
+    padding-inline: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app-view .btn,
+  #login-view .btn {
+    transition: none;
+  }
+}

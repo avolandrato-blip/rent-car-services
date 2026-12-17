@@ -15,6 +15,7 @@
     .brand-head{display:flex;align-items:center;gap:12px}.brand-logo{width:52px;height:52px;object-fit:contain;border-radius:10px;background:#fff;padding:3px}.export-hint{font-size:11px;color:var(--muted);margin:0 0 0 2px}
     @media(max-width:560px){.grid{grid-template-columns:1fr 1fr;gap:9px}.metric{padding:14px;min-height:116px}.metric-value{font-size:21px}.topbar{align-items:flex-start;flex-direction:column}h1{font-size:26px}.filters{align-items:stretch}.field{min-width:100%}.actions .btn{flex:1}.brand-logo{width:44px;height:44px}}
   </style>
+  <link rel="stylesheet" href="app-buttons.css?v=20261217-button-refresh">
 </head>
 <body>
   <section id="login-view" class="login">
@@ -39,7 +40,7 @@
     </header>
 
     <section class="card">
-      <div class="section-head"><div><h2>Période et véhicule</h2><p class="muted">Les contrats sont rattachés à leur date de fin : le montant facturé et les paiements/acompte associés apparaissent ensemble à l’échéance. Les soldes encore absents sont régularisés automatiquement après la fin du contrat. Une remise diminue la part du propriétaire; votre part contractuelle est préservée. Votre commission estimée correspond au montant facturé moins la part propriétaire nette des remises, avant les autres charges.</p></div></div>
+      <div class="section-head"><div><h2>Date de fin de contrat et véhicule</h2><p class="muted">Les contrats sont rattachés à leur date de fin : le montant facturé et les paiements/acompte associés apparaissent ensemble à l’échéance. Les soldes encore absents sont régularisés automatiquement après la fin du contrat. Une remise diminue la part du propriétaire; votre part contractuelle est préservée. Votre commission estimée correspond au montant facturé moins la part propriétaire nette des remises, avant les autres charges.</p></div></div>
       <div class="filters">
         <div class="field"><label for="period-kind">Vue</label><select id="period-kind"><option value="day">Quotidienne</option><option value="month">Mensuelle</option><option value="year">Annuelle</option><option value="range">Dates personnalisées</option></select></div>
         <div class="field" id="period-date-wrap"><label for="period-date">Date</label><input id="period-date" type="date"></div>
@@ -96,6 +97,6 @@
       <div id="payout-history" class="table-wrap"></div>
     </section>
   </main>
-  <script src="financial.js?v=20261217-rental-report-title-v5"></script>
+  <script src="financial.js?v=20261217-contract-end-label-v6"></script>
 </body>
 </html>

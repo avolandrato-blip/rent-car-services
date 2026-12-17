@@ -69,3 +69,6 @@ button.dashboard-metric-action{cursor:pointer;font:inherit;transition:border-col
 .dashboard-group:nth-child(6n+1){border-top:2px solid #b7d0df}.dashboard-group:nth-child(6n+2){border-top:2px solid #b9d9c2}.dashboard-group:nth-child(6n+3){border-top:2px solid #ead5a8}.dashboard-group:nth-child(6n+4){border-top:2px solid #d4c6e9}.dashboard-group:nth-child(6n+5){border-top:2px solid #b7dbd5}.dashboard-group:nth-child(6n){border-top:2px solid #e2c2b7}
 .dashboard-shortcuts .dashboard-shortcut-primary{background:#0d5c8f;color:#fff;border-color:#0d5c8f}.dashboard-shortcuts .dashboard-shortcut-primary:hover{background:#0b1f33;color:#fff;border-color:#0b1f33}
 @media(max-width:680px){.dashboard-shortcuts .dashboard-shortcut-primary{width:100%;text-align:center;min-height:44px}}
+.dashboard-welcome-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.dashboard-finance-link{white-space:nowrap}
+@media(max-width:680px){.dashboard-welcome-actions{width:100%;justify-content:flex-start}.dashboard-finance-link{width:100%;white-space:normal}}

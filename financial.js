@@ -271,7 +271,7 @@
     const host = $('ledger-table');
     const values = [...rows.values()].sort((a, b) => a.bucket.localeCompare(b.bucket) || vehicleLabel(vehicleMap.get(a.vehicleId)).localeCompare(vehicleLabel(vehicleMap.get(b.vehicleId)), 'fr'));
     if (!values.length) { host.innerHTML = '<div class="empty">Aucun mouvement ou réservation pour cette période.</div>'; return; }
-    host.innerHTML = `<table class="table"><thead><tr><th>Période</th><th>Voiture</th><th class="num">Jours facturés</th><th class="num">Encaissements</th><th class="num">Facturé</th><th class="num">Part propriétaire nette (après remises)</th><th class="num">Versements propriétaire</th><th class="num">Votre part contractuelle estimée</th></tr></thead><tbody>${values.map(row => `<tr><td>${escapeHtml(bucketLabel(row.bucket, period))}${row.bookings ? `<br><span class="small">${row.bookings} réservation(s)</span>` : ''}</td><td>${escapeHtml(vehicleLabel(vehicleMap.get(row.vehicleId)))}</td><td class="num">${row.days}</td><td class="num">${money(row.cash)}</td><td class="num">${money(row.billed)}</td><td class="num">${row.missingCost ? `${money(row.ownerCost)}*` : money(row.ownerCost)}</td><td class="num">${money(row.payout)}</td><td class="num"><strong>${row.missingCost ? `${money(row.margin)}*` : money(row.margin)}</strong></td></tr>`).join('')}</tbody></table>${values.some(row => row.missingCost) ? '<p class="small">* Part estimée partiellement : renseignez le tarif propriétaire journalier manquant pour obtenir un calcul complet.</p>' : ''}`;
+    host.innerHTML = `<table class="table"><thead><tr><th>Date de fin de contrat</th><th>Voiture</th><th class="num">Jours facturés</th><th class="num">Encaissements</th><th class="num">Facturé</th><th class="num">Part propriétaire nette (après remises)</th><th class="num">Versements propriétaire</th><th class="num">Votre part contractuelle estimée</th></tr></thead><tbody>${values.map(row => `<tr><td>${escapeHtml(bucketLabel(row.bucket, period))}${row.bookings ? `<br><span class="small">${row.bookings} réservation(s)</span>` : ''}</td><td>${escapeHtml(vehicleLabel(vehicleMap.get(row.vehicleId)))}</td><td class="num">${row.days}</td><td class="num">${money(row.cash)}</td><td class="num">${money(row.billed)}</td><td class="num">${row.missingCost ? `${money(row.ownerCost)}*` : money(row.ownerCost)}</td><td class="num">${money(row.payout)}</td><td class="num"><strong>${row.missingCost ? `${money(row.margin)}*` : money(row.margin)}</strong></td></tr>`).join('')}</tbody></table>${values.some(row => row.missingCost) ? '<p class="small">* Part estimée partiellement : renseignez le tarif propriétaire journalier manquant pour obtenir un calcul complet.</p>' : ''}`;
   }
 
   function renderPayoutHistory(vehicleMap) {
@@ -466,7 +466,7 @@
       if (logo) { const imageId = workbook.addImage({ base64: logo, extension: 'png' }); summary.addImage(imageId, { tl: { col: 3.4, row: 0.2 }, ext: { width: 92, height: 92 } }); }
 
       const detail = workbook.addWorksheet('Détail');
-      detail.columns = [{ header: 'Période', key: 'period', width: 22 }, { header: 'Voiture', key: 'vehicle', width: 30 }, { header: 'Durée (jours)', key: 'days', width: 16 }, { header: 'Facturé (Ar)', key: 'billed', width: 18 }, { header: 'Encaissé (Ar)', key: 'cash', width: 20 }];
+      detail.columns = [{ header: 'Date de fin de contrat', key: 'period', width: 30 }, { header: 'Voiture', key: 'vehicle', width: 30 }, { header: 'Durée (jours)', key: 'days', width: 16 }, { header: 'Facturé (Ar)', key: 'billed', width: 18 }, { header: 'Encaissé (Ar)', key: 'cash', width: 20 }];
       detail.addRows(filteredLedgerRows(report).map(row => ({ period: bucketLabel(row.bucket, report.period), vehicle: vehicleLabel(vehicleMap.get(row.vehicleId)), days: row.days, billed: excelMoney(row.billed), cash: excelMoney(row.cash) })));
       detail.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }; detail.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D5C8F' } }; detail.views = [{ state: 'frozen', ySplit: 1 }];
       if (detail.rowCount > 1) detail.autoFilter = { from: 'A1', to: `E${detail.rowCount}` };
@@ -507,7 +507,7 @@
         ['Encaissé', money(report.totals.cash)]
       ], tableWidth: 100 });
       const y = (doc.lastAutoTable?.finalY || 75) + 8;
-      doc.autoTable({ ...tableOptions, startY: y, head: [['Période', 'Voiture', 'Durée (jours)', 'Facturé', 'Encaissé']], body: filteredLedgerRows(report).map(row => [bucketLabel(row.bucket, report.period), vehicleLabel(vehicleMap.get(row.vehicleId)), String(row.days), money(row.billed), money(row.cash)]) });
+      doc.autoTable({ ...tableOptions, startY: y, head: [['Date de fin de contrat', 'Voiture', 'Durée (jours)', 'Facturé', 'Encaissé']], body: filteredLedgerRows(report).map(row => [bucketLabel(row.bucket, report.period), vehicleLabel(vehicleMap.get(row.vehicleId)), String(row.days), money(row.billed), money(row.cash)]) });
       doc.save(reportFilename('pdf', report));
       showStatus('Rapport PDF exporté avec le logo du site et les filtres sélectionnés.', 'success');
     } catch (error) { showStatus(`Export PDF impossible : ${error.message || error}`, 'error'); }
