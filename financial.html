@@ -39,7 +39,7 @@
     </header>
 
     <section class="card">
-      <div class="section-head"><div><h2>Période et véhicule</h2><p class="muted">Les encaissements suivent la date de paiement; les soldes échus sont datés à la fin de location selon la règle métier confirmée. La part propriétaire correspond au tarif journalier de la voiture multiplié par les jours facturés; votre commission estimée correspond au montant facturé moins cette part, avant les autres charges.</p></div></div>
+      <div class="section-head"><div><h2>Période et véhicule</h2><p class="muted">Les encaissements suivent la date de paiement; les soldes échus sont datés à la fin de location selon la règle métier confirmée. Une remise diminue la part du propriétaire; votre part contractuelle est préservée. Votre commission estimée correspond au montant facturé moins la part propriétaire nette des remises, avant les autres charges.</p></div></div>
       <div class="filters">
         <div class="field"><label for="period-kind">Vue</label><select id="period-kind"><option value="day">Quotidienne</option><option value="month">Mensuelle</option><option value="year">Annuelle</option></select></div>
         <div class="field" id="period-date-wrap"><label for="period-date">Date</label><input id="period-date" type="date"></div>
@@ -53,17 +53,17 @@
     <section class="grid" aria-label="Résumé financier de la période">
       <article class="card metric"><div class="metric-label">Encaissements réels</div><div id="metric-cash" class="metric-value green">—</div><div class="small">Acomptes, paiements saisis et soldes reçus à l’échéance</div></article>
       <article class="card metric"><div class="metric-label">Montant facturé</div><div id="metric-billed" class="metric-value">—</div><div class="small">Réservations confirmées / terminées dans la période</div></article>
-      <article class="card metric"><div class="metric-label">Part propriétaire (période)</div><div id="metric-owner-period" class="metric-value amber">—</div><div class="small">Tarif propriétaire par jour × jours facturés</div></article>
-      <article class="card metric"><div class="metric-label">Votre commission estimée</div><div id="metric-margin" class="metric-value">—</div><div class="small">Montant facturé − part propriétaire, avant les autres charges</div></article>
+      <article class="card metric"><div class="metric-label">Part propriétaire nette (période)</div><div id="metric-owner-period" class="metric-value amber">—</div><div class="small">Tarif journalier × jours, moins les remises</div></article>
+      <article class="card metric"><div class="metric-label">Votre part contractuelle estimée</div><div id="metric-margin" class="metric-value">—</div><div class="small">Préservée lors des remises, avant les autres charges</div></article>
     </section>
 
     <section class="card">
-      <div class="section-head"><div><h2>Solde propriétaire à régler</h2><p class="muted">Tarif propriétaire journalier × jours facturés des locations échues, moins les versements déjà enregistrés.</p></div><strong id="metric-owner-total">—</strong></div>
+      <div class="section-head"><div><h2>Solde propriétaire à régler</h2><p class="muted">Tarif propriétaire journalier × jours des locations échues, moins les remises attribuées au propriétaire et les versements déjà enregistrés.</p></div><strong id="metric-owner-total">—</strong></div>
       <div id="owner-balances" class="table-wrap"></div>
     </section>
 
     <section class="card">
-      <div class="section-head"><div><h2>Récapitulatif par période et par voiture</h2><p class="muted">Les jours facturés sont repris de chaque réservation. La part propriétaire est calculée automatiquement : tarif propriétaire par jour × jours facturés. Les montants sont en ariary (Ar).</p></div></div>
+      <div class="section-head"><div><h2>Récapitulatif par période et par voiture</h2><p class="muted">Les jours facturés sont repris de chaque réservation. La part propriétaire nette est calculée ainsi : tarif propriétaire par jour × jours facturés − remises. Votre part contractuelle reste inchangée. Les montants sont en ariary (Ar).</p></div></div>
       <div id="ledger-table" class="table-wrap"></div>
     </section>
 
@@ -94,6 +94,6 @@
       <div id="payout-history" class="table-wrap"></div>
     </section>
   </main>
-  <script src="financial.js?v=20261217-real-expiry-payments"></script>
+  <script src="financial.js?v=20261217-owner-discount-allocation"></script>
 </body>
 </html>

@@ -10,8 +10,8 @@ const start = source.indexOf('const amount =');
 const end = source.indexOf('function makeCashEvents', start);
 assert.ok(start >= 0 && end > start, 'les fonctions de calcul financier sont présentes');
 const context = { window: {}, document: { getElementById: () => null } };
-vm.runInNewContext(`${source.slice(start, end)}; globalThis.finance = { reservationDays, ownerCost };`, context);
-const { reservationDays, ownerCost } = context.finance;
+vm.runInNewContext(`${source.slice(start, end)}; globalThis.finance = { reservationDays, ownerCost, reservationDiscount, ownerShareAfterDiscount };`, context);
+const { reservationDays, ownerCost, reservationDiscount, ownerShareAfterDiscount } = context.finance;
 
 const reservation = (days, hours) => ({
   days,
@@ -47,10 +47,22 @@ test('deux périodes séparées d’une journée chacune calculent deux parts jo
   assert.equal(first + second, 240000);
 });
 
+test('les remises promo et manuelles sont imputées à la part propriétaire, la part contractuelle reste constante', () => {
+  const booking = { ...reservation(1, 8), total_amount: 470000, promo_discount: 20000, manual_discount_amount: 10000 };
+  const grossTotal = booking.total_amount + reservationDiscount(booking);
+  const grossOwnerShare = ownerCost(booking, { rate12: 0, rate24: 300000 });
+  const netOwnerShare = ownerShareAfterDiscount(booking, { rate12: 0, rate24: 300000 });
+  assert.equal(reservationDiscount(booking), 30000);
+  assert.equal(netOwnerShare, 270000);
+  assert.equal(grossTotal - grossOwnerShare, 200000);
+  assert.equal(booking.total_amount - netOwnerShare, 200000);
+});
+
 test('le rapport charge les jours des réservations et annonce la formule propriétaire journalière', () => {
   assert.match(source, /start_at,end_at,days,with_driver/);
-  assert.match(source, /Part propriétaire \(tarif\/jour × jours\)/);
-  assert.match(source, /Commission estimée \(facturé − part propriétaire\)/);
+  assert.match(source, /promo_discount,manual_discount_amount/);
+  assert.match(source, /Part propriétaire nette \(après remises\)/);
+  assert.match(source, /Votre part contractuelle estimée/);
 });
 
 test('les paiements automatiques à l’échéance sont inclus comme encaissements réels', () => {
