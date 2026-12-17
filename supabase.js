@@ -5,4 +5,4 @@ window.rentCarSupabase = supabase.createClient(
   'sb_publishable_bE8Bk5fOEtrXKw248cNmQw_dW82j5tl'
 );
 
-window.formatMGA = (value) => `${Number(value || 0).toLocaleString('fr-FR')} Ar`;
+window.formatMGA = (value) => `${Math.round(Number(value || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} Ar`;

@@ -7,7 +7,9 @@
   let currentReport = null;
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const amount = value => Number(value || 0);
-  const money = value => `${Math.round(Number(value || 0)).toLocaleString('fr-FR')} Ar`;
+  const groupedInteger = value => Math.round(Number(value || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const money = value => `${groupedInteger(value)} Ar`;
+  const excelMoney = value => groupedInteger(value);
   const localDate = value => {
     if (!value) return '';
     const date = new Date(value);
@@ -433,7 +435,6 @@
     return (report?.rows || []).slice().sort((a, b) => a.bucket.localeCompare(b.bucket) || vehicleLabel(vehicleMap.get(a.vehicleId)).localeCompare(vehicleLabel(vehicleMap.get(b.vehicleId)), 'fr'));
   }
 
-  function moneyCell(cell) { cell.numFmt = '#,##0 "Ar"'; }
   function downloadBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a'); link.href = url; link.download = filename; document.body.appendChild(link); link.click(); link.remove();
@@ -458,18 +459,16 @@
       summary.mergeCells('A3:B3'); summary.getCell('A3').value = `Voiture : ${report.selectedVehicle === 'all' ? 'Toutes les voitures' : vehicleLabel(vehicleMap.get(report.selectedVehicle))}`;
       summary.addRow([]);
       const metricStart = 5;
-      summary.addRows([['Indicateur', 'Valeur'], ['Durée (jours)', report.totals.days], ['Facturé (Ar)', report.totals.billed], ['Encaissé (Ar)', report.totals.cash]]);
+      summary.addRows([['Indicateur', 'Valeur'], ['Durée (jours)', report.totals.days], ['Facturé (Ar)', excelMoney(report.totals.billed)], ['Encaissé (Ar)', excelMoney(report.totals.cash)]]);
       summary.getRow(metricStart).font = { bold: true, color: { argb: 'FFFFFFFF' } };
       summary.getRow(metricStart).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D5C8F' } };
-      moneyCell(summary.getCell(7, 2)); moneyCell(summary.getCell(8, 2));
       const logo = await logoAsDataUrl();
       if (logo) { const imageId = workbook.addImage({ base64: logo, extension: 'png' }); summary.addImage(imageId, { tl: { col: 3.4, row: 0.2 }, ext: { width: 92, height: 92 } }); }
 
       const detail = workbook.addWorksheet('Détail');
       detail.columns = [{ header: 'Période', key: 'period', width: 22 }, { header: 'Voiture', key: 'vehicle', width: 30 }, { header: 'Durée (jours)', key: 'days', width: 16 }, { header: 'Facturé (Ar)', key: 'billed', width: 18 }, { header: 'Encaissé (Ar)', key: 'cash', width: 20 }];
-      detail.addRows(filteredLedgerRows(report).map(row => ({ period: bucketLabel(row.bucket, report.period), vehicle: vehicleLabel(vehicleMap.get(row.vehicleId)), days: row.days, billed: row.billed, cash: row.cash })));
+      detail.addRows(filteredLedgerRows(report).map(row => ({ period: bucketLabel(row.bucket, report.period), vehicle: vehicleLabel(vehicleMap.get(row.vehicleId)), days: row.days, billed: excelMoney(row.billed), cash: excelMoney(row.cash) })));
       detail.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }; detail.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D5C8F' } }; detail.views = [{ state: 'frozen', ySplit: 1 }];
-      for (let row = 2; row <= detail.rowCount; row++) { moneyCell(detail.getCell(row, 4)); moneyCell(detail.getCell(row, 5)); }
       if (detail.rowCount > 1) detail.autoFilter = { from: 'A1', to: `E${detail.rowCount}` };
 
       const buffer = await workbook.xlsx.writeBuffer();
