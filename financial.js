@@ -144,7 +144,8 @@
         id: payment.id,
         reservation_id: payment.reservation_id,
         vehicle_id: reservation?.vehicle_id,
-        at: payment.paid_at || payment.created_at,
+        // Le rapport rattache l’encaissement au contrat, pas à la date du mouvement bancaire.
+        at: reservation?.start_at || payment.paid_at || payment.created_at,
         amount: amount(payment.amount),
         kind: paymentAtExpiry ? 'Encaissement à l’échéance' : 'Encaissement',
         detail: payment.method || 'Mode non précisé'
@@ -161,7 +162,7 @@
         id: `legacy-${reservation.id}`,
         reservation_id: reservation.id,
         vehicle_id: reservation.vehicle_id,
-        at: reservation.created_at,
+        at: reservation.start_at || reservation.created_at,
         amount: historicUnitemized,
         kind: 'Acompte historisé',
         detail: 'Date estimée à la création de la réservation'
