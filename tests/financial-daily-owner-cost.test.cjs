@@ -135,6 +135,13 @@ test('les exports Excel et PDF ne contiennent que durée, facturé et encaissé 
   assert.doesNotMatch(pdf, /Part propriétaire|Versements propriétaire|ownerBalances|payoutRows/);
 });
 
+test('les exports et leurs fichiers sont intitulés « Rapport de location »', () => {
+  assert.match(source, /rapport-de-location-/);
+  assert.match(source, /RENT CAR SERVICE — RAPPORT DE LOCATION/);
+  assert.match(source, /Rapport de location ·/);
+  assert.doesNotMatch(source, /rapport-financier|RAPPORT FINANCIER|Rapport financier/);
+});
+
 test('les paiements et acomptes historiques des réservations annulées sont exclus de la caisse', () => {
   const payment = { id: 'p-cancelled', reservation_id: 'r-cancelled', amount: 90000, paid_at: '2026-12-10T12:00:00Z' };
   const activePayment = { id: 'p-active', reservation_id: 'r-active', amount: 40000, paid_at: '2026-12-10T12:00:00Z' };

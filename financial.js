@@ -427,7 +427,7 @@
   function reportFilename(extension, report = currentReport) {
     const vehicle = report?.selectedVehicle === 'all' ? 'toutes-voitures' : vehicleLabel(state.vehicles.find(item => item.id === report?.selectedVehicle)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const period = report?.period.kind === 'range' ? `${report.period.start}-au-${report.period.end}` : String(report?.period.value || today()).replace(/[^0-9-]/g, '');
-    return `rapport-financier-${period}-${vehicle}.${extension}`;
+    return `rapport-de-location-${period}-${vehicle}.${extension}`;
   }
 
   function filteredLedgerRows(report = currentReport) {
@@ -453,7 +453,7 @@
       const vehicleMap = new Map(state.vehicles.map(vehicle => [vehicle.id, vehicle]));
       const summary = workbook.addWorksheet('Synthèse');
       summary.columns = [{ width: 38 }, { width: 24 }, { width: 4 }, { width: 4 }, { width: 18 }];
-      summary.mergeCells('A1:B1'); summary.getCell('A1').value = 'RENT CAR SERVICE — RAPPORT FINANCIER';
+      summary.mergeCells('A1:B1'); summary.getCell('A1').value = 'RENT CAR SERVICE — RAPPORT DE LOCATION';
       summary.getCell('A1').font = { bold: true, size: 16, color: { argb: 'FF0B1F33' } };
       summary.mergeCells('A2:B2'); summary.getCell('A2').value = `Période : ${report.periodDescription}`;
       summary.mergeCells('A3:B3'); summary.getCell('A3').value = `Voiture : ${report.selectedVehicle === 'all' ? 'Toutes les voitures' : vehicleLabel(vehicleMap.get(report.selectedVehicle))}`;
@@ -483,7 +483,7 @@
     doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(11, 31, 51); doc.text('RENT CAR SERVICE', logo ? 37 : 14, 16);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(85, 105, 124);
     const vehicle = report.selectedVehicle === 'all' ? 'Toutes les voitures' : vehicleLabel(state.vehicles.find(item => item.id === report.selectedVehicle));
-    doc.text(`Rapport financier · ${report.periodDescription} · ${vehicle}`, logo ? 37 : 14, 22);
+    doc.text(`Rapport de location · ${report.periodDescription} · ${vehicle}`, logo ? 37 : 14, 22);
     doc.setDrawColor(217, 164, 65); doc.setLineWidth(0.6); doc.line(14, 31, doc.internal.pageSize.getWidth() - 14, 31);
   }
 
