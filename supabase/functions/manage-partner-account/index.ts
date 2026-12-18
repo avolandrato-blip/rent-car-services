@@ -200,6 +200,105 @@ Deno.serve(async req => {
   const { data: isSuperAdmin, error: roleError } = await caller.rpc("is_super_admin");
   if (roleError || isSuperAdmin !== true) return json({ error: "Accès réservé au super-admin." }, 403);
 
+  if (body.action === "create_legacy_owner_accounts") {
+    const owners = Array.isArray(body.owners) ? body.owners : [];
+    if (owners.length < 1 || owners.length > 10) return json({ error: "La liste des propriétaires est invalide." }, 400);
+
+    const planned: Array<{ displayName: string; phone: string; vehicleUids: number[]; vehicleRows: Array<{ id: string; uid: number; owner_name: string | null; owner_phone: string | null; owner_user_id: string | null }>; existingUserId?: string; existingLoginName?: string }> = [];
+    const allUids: number[] = [];
+    try {
+      for (const item of owners) {
+        if (!isRecord(item) || !Array.isArray(item.vehicle_uids) || item.vehicle_uids.length < 1 || item.vehicle_uids.length > 100) {
+          throw new Error("Chaque propriétaire doit être lié à au moins un véhicule.");
+        }
+        const vehicleUids = [...new Set(item.vehicle_uids.map(Number))];
+        if (vehicleUids.some(uid => !Number.isInteger(uid) || uid < 1)) throw new Error("Un identifiant de véhicule est invalide.");
+        const displayName = requiredText(item.display_name, "Nom du propriétaire", 2, 120);
+        const { data: vehicleRows, error: vehicleError } = await service.from("vehicles")
+          .select("id,uid,owner_name,owner_phone,owner_user_id").in("uid", vehicleUids).limit(100);
+        if (vehicleError || !vehicleRows || vehicleRows.length !== vehicleUids.length) throw new Error(`Véhicules introuvables pour ${displayName}.`);
+        const normalized = (value: unknown) => String(value || "").trim().toLocaleLowerCase("fr");
+        if (vehicleRows.some(row => normalized(row.owner_name) !== normalized(displayName))) throw new Error(`Les véhicules de ${displayName} ne correspondent pas au nom propriétaire historique.`);
+        const phone = requiredText(vehicleRows[0].owner_phone, `Téléphone historique de ${displayName}`, 5, 32);
+        if (vehicleRows.some(row => normalized(row.owner_phone) !== normalized(phone))) throw new Error(`Les téléphones historiques sont incohérents pour ${displayName}.`);
+        if (vehicleRows.some(row => row.owner_user_id)) throw new Error(`Au moins un véhicule de ${displayName} est déjà lié à un compte partenaire.`);
+        if (allUids.some(uid => vehicleUids.includes(uid))) throw new Error("Un véhicule apparaît dans plusieurs propriétaires.");
+        allUids.push(...vehicleUids);
+
+        const { data: profiles, error: profileError } = await service.from("account_profiles")
+          .select("user_id,login_name,display_name,business_phone").eq("role", "partner").ilike("display_name", displayName).limit(10);
+        if (profileError) throw new Error("Impossible de vérifier les comptes partenaires existants.");
+        const existing = (profiles || []).find(profile => normalized(profile.business_phone) === normalized(phone));
+        planned.push({ displayName, phone, vehicleUids, vehicleRows, ...(existing ? { existingUserId: existing.user_id, existingLoginName: existing.login_name || "" } : {}) });
+      }
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : "Données propriétaires invalides." }, 400);
+    }
+
+    const createdUsers: Array<{ userId: string; profileCreated: boolean; loginName: string; initialPassword: string }> = [];
+    const linkedVehicleIds: string[] = [];
+    const rollback = async () => {
+      if (linkedVehicleIds.length) await service.from("vehicles").update({ owner_user_id: null }).in("id", linkedVehicleIds);
+      for (const created of createdUsers.reverse()) {
+        await service.from("partner_initial_credentials").delete().eq("user_id", created.userId);
+        if (created.profileCreated) await service.from("account_profiles").delete().eq("user_id", created.userId);
+        await service.auth.admin.deleteUser(created.userId);
+      }
+    };
+
+    try {
+      const { data: profiles, error: lookupError } = await service.from("account_profiles").select("login_name").not("login_name", "is", null).limit(5000);
+      if (lookupError) throw new Error("Impossible de vérifier les identifiants partenaires.");
+      const used = new Set((profiles || []).map(row => String(row.login_name || "").toLowerCase()));
+      const results: Array<{ display_name: string; user_id: string; login_name: string; initial_password: string | null; vehicle_count: number }> = [];
+
+      for (const owner of planned) {
+        let userId = owner.existingUserId || "";
+        let loginName = owner.existingLoginName || "";
+        let initialPassword: string | null = null;
+        if (!userId) {
+          const base = slugName(owner.displayName);
+          if (!base) throw new Error(`Impossible de créer un identifiant à partir du nom ${owner.displayName}.`);
+          const loginBase = `P_${base}`;
+          loginName = loginBase;
+          let suffix = 2;
+          while (used.has(loginName.toLowerCase())) loginName = `${loginBase}${suffix++}`;
+          used.add(loginName.toLowerCase());
+          const email = `${loginName}@partner.rent-car-service.local`;
+          initialPassword = randomPassword();
+          const { data: created, error: authCreateError } = await service.auth.admin.createUser({
+            email, password: initialPassword, email_confirm: true,
+            user_metadata: { role: "partner", login_name: loginName, display_name: owner.displayName },
+          });
+          if (authCreateError || !created.user) throw new Error(`Création du compte ${owner.displayName} impossible.`);
+          userId = created.user.id;
+          createdUsers.push({ userId, profileCreated: false, loginName, initialPassword });
+          const { error: profileInsertError } = await service.from("account_profiles").insert({
+            user_id: userId, email, role: "partner", login_name: loginName, display_name: owner.displayName,
+            business_name: owner.displayName, business_phone: owner.phone, partner_whatsapp: owner.phone,
+            is_active: true, must_change_password: true, created_by: authData.user.id,
+          });
+          if (profileInsertError) throw new Error(`Création du profil ${owner.displayName} impossible.`);
+          createdUsers[createdUsers.length - 1].profileCreated = true;
+          const { error: credentialError } = await service.from("partner_initial_credentials")
+            .insert({ user_id: userId, password_hash: await sha256(initialPassword) });
+          if (credentialError) throw new Error(`Stockage sécurisé du mot de passe temporaire de ${owner.displayName} impossible.`);
+        }
+        const ids = owner.vehicleRows.map(row => row.id);
+        const { data: linked, error: linkError } = await service.from("vehicles").update({ owner_user_id: userId })
+          .in("id", ids).is("owner_user_id", null).select("id");
+        if (linked?.length) linkedVehicleIds.push(...linked.map(row => row.id));
+        if (linkError || !linked || linked.length !== ids.length) throw new Error(`Liaison des véhicules de ${owner.displayName} impossible; aucune donnée historique n’a été effacée.`);
+        results.push({ display_name: owner.displayName, user_id: userId, login_name: loginName, initial_password: initialPassword, vehicle_count: ids.length });
+      }
+      return json({ ok: true, action: "legacy_owners_created", owners: results });
+    } catch (error) {
+      await rollback();
+      console.error("legacy owner account provisioning failed:", error instanceof Error ? error.message : "unknown error");
+      return json({ error: error instanceof Error ? error.message : "Conversion annulée; les modifications ont été restaurées." }, 500);
+    }
+  }
+
   if (body.action === "approve_partner_request") {
     const requestId = String(body.request_id || "");
     if (!/^[0-9a-f-]{36}$/i.test(requestId)) return json({ error: "Identifiant de candidature invalide." }, 400);
