@@ -62,3 +62,19 @@ test('une maintenance chevauchante rend le véhicule indisponible', () => {
   const maintenance = { vehicle_id: 'new-car', start_at: '2026-12-20T12:00:00Z', end_at: '2026-12-20T18:00:00Z' };
   assert.equal(overlapsReservation('new-car', baseReservation, [], [maintenance]), true);
 });
+
+test('l’ancien véhicule peut être libéré uniquement s’il n’a pas une autre période active', () => {
+  const { canReleaseVehicle } = pricing();
+  const otherPeriod = { id: 'period-3', vehicle_id: 'old-car', status: 'reserved', start_at: '2026-12-24T08:00:00Z', end_at: '2026-12-25T08:00:00Z' };
+  assert.equal(canReleaseVehicle('old-car', baseReservation, [baseReservation], []), true);
+  assert.equal(canReleaseVehicle('old-car', baseReservation, [baseReservation, otherPeriod], []), true);
+  otherPeriod.start_at = '2026-12-21T08:00:00Z';
+  assert.equal(canReleaseVehicle('old-car', baseReservation, [baseReservation, otherPeriod], []), false);
+});
+
+test('le flux synchronise les statuts de flotte après le changement', () => {
+  const editor = source;
+  assert.match(editor, /status: 'available'/);
+  assert.match(editor, /status: 'reserved'/);
+  assert.match(editor, /oldCanBeReleased/);
+});

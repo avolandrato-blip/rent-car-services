@@ -49,7 +49,11 @@
       || (maintenance || []).some(row => overlaps(row));
   }
 
-  window.RentCarVehiclePricing = { estimateForVehicle, overlapsReservation };
+  function canReleaseVehicle(vehicleId, reservation, allReservations, maintenance) {
+    return !overlapsReservation(vehicleId, reservation, (allReservations || []).filter(row => row.id !== reservation.id), maintenance);
+  }
+
+  window.RentCarVehiclePricing = { estimateForVehicle, overlapsReservation, canReleaseVehicle };
 
   function availableVehicles(reservation) {
     const rows = typeof vehicles !== 'undefined' ? vehicles : [];
@@ -108,6 +112,15 @@
       const payload = { vehicle_id: vehicle.id, daily_rate: estimate.rate12, rate_12h: estimate.rate12, rate_24h: estimate.rate24 || null, chauffeur_fee: estimate.chauffeur, total_amount: estimate.total, deposit_amount: Number(reservation.deposit_amount || 0), payment_status: paid <= 0 ? 'pending' : (paid >= estimate.total ? 'paid' : 'partial'), extra_fees: Number(reservation.delivery_fee || 0) + Number(reservation.recovery_fee || 0) + estimate.chauffeur, updated_at: new Date().toISOString() };
       const result = await db.from('reservations').update(payload).eq('id', reservation.id).select('id,vehicle_id,total_amount,deposit_amount').maybeSingle();
       if (result.error || !result.data) { status.textContent = `Remplacement impossible : ${result.error?.message || 'aucune réservation mise à jour'}`; save.disabled = false; return; }
+      const allReservations = typeof window.reservations !== 'undefined' ? window.reservations : [];
+      const allMaintenance = typeof window.maintenances !== 'undefined' ? window.maintenances : [];
+      const oldCanBeReleased = canReleaseVehicle(reservation.vehicle_id, reservation, allReservations, allMaintenance);
+      const oldStatusUpdate = oldCanBeReleased
+        ? db.from('vehicles').update({ status: 'available' }).eq('id', reservation.vehicle_id).eq('status', 'reserved')
+        : Promise.resolve({ error: null });
+      const newStatusUpdate = db.from('vehicles').update({ status: 'reserved' }).eq('id', vehicle.id).eq('status', 'available');
+      const [oldStatusResult, newStatusResult] = await Promise.all([oldStatusUpdate, newStatusUpdate]);
+      if (oldStatusResult.error || newStatusResult.error) console.warn('Réservation remplacée, mais les statuts de flotte n’ont pas tous été synchronisés.', oldStatusResult.error || newStatusResult.error);
       status.textContent = `Voiture remplacée par ${vehicleLabel(vehicle)}. Acompte conservé à ${money(paid)}.`;
       try { await window.refreshAll?.(); } catch (error) { console.error('Reservation vehicle changed but refresh failed:', error); }
       window.setTimeout(() => modal.remove(), 500);
