@@ -31,10 +31,10 @@ Deno.serve(async req => {
       const uids = [...new Set(item.vehicle_uids.map(Number))];
       if (uids.some((n: number) => !Number.isInteger(n) || n < 1 || seenUids.has(n))) throw new Error(`UID de véhicule invalide ou dupliqué pour ${name}.`);
       uids.forEach((n: number) => seenUids.add(n));
-      const { data: vehicles, error } = await service.from("vehicles").select("id,uid,owner_name,owner_phone,owner_user_id").in("uid", uids).limit(100);
+      const { data: vehicles, error } = await service.from("vehicles").select("id,uid,owner_name,owner_first_name,owner_phone,owner_user_id").in("uid", uids).limit(100);
       if (error || !vehicles || vehicles.length !== uids.length) throw new Error(`Véhicules introuvables pour ${name}.`);
       const phone = String(vehicles[0].owner_phone || "").trim();
-      if (phone.length < 5 || vehicles.some((v: any) => norm(v.owner_name) !== norm(name) || norm(v.owner_phone) !== norm(phone) || v.owner_user_id)) throw new Error(`Vérification du propriétaire ou des véhicules échouée pour ${name}; aucune donnée n’a été modifiée.`);
+      if (phone.length < 5 || vehicles.some((v: any) => !([v.owner_name, [v.owner_name, v.owner_first_name].filter(Boolean).join(" ")].some((candidate: unknown) => norm(candidate) === norm(name))) || norm(v.owner_phone) !== norm(phone) || v.owner_user_id)) throw new Error(`Vérification du propriétaire ou des véhicules échouée pour ${name}; aucune donnée n’a été modifiée.`);
       const { data: profiles, error: profileError } = await service.from("account_profiles").select("user_id,login_name,display_name,business_phone").eq("role", "partner").ilike("display_name", name).limit(10);
       if (profileError) throw new Error("Vérification des partenaires existants impossible.");
       const existing = (profiles || []).find((p: any) => norm(p.business_phone) === norm(phone));

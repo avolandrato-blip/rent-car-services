@@ -26,6 +26,7 @@ test('création de partenaires legacy réservée au super-admin et conserve les 
   assert.match(fn, /caller\.rpc\("is_super_admin"\)/);
   assert.match(fn, /owner_user_id: userId/);
   assert.match(fn, /owner_name/);
+  assert.match(fn, /owner_first_name/);
   assert.match(fn, /partner_initial_credentials/);
   assert.match(fn, /initial_password: initialPassword/);
 });

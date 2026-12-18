@@ -215,10 +215,10 @@ Deno.serve(async req => {
         if (vehicleUids.some(uid => !Number.isInteger(uid) || uid < 1)) throw new Error("Un identifiant de véhicule est invalide.");
         const displayName = requiredText(item.display_name, "Nom du propriétaire", 2, 120);
         const { data: vehicleRows, error: vehicleError } = await service.from("vehicles")
-          .select("id,uid,owner_name,owner_phone,owner_user_id").in("uid", vehicleUids).limit(100);
+          .select("id,uid,owner_name,owner_first_name,owner_phone,owner_user_id").in("uid", vehicleUids).limit(100);
         if (vehicleError || !vehicleRows || vehicleRows.length !== vehicleUids.length) throw new Error(`Véhicules introuvables pour ${displayName}.`);
         const normalized = (value: unknown) => String(value || "").trim().toLocaleLowerCase("fr");
-        if (vehicleRows.some(row => normalized(row.owner_name) !== normalized(displayName))) throw new Error(`Les véhicules de ${displayName} ne correspondent pas au nom propriétaire historique.`);
+        if (vehicleRows.some(row => ![row.owner_name, [row.owner_name, row.owner_first_name].filter(Boolean).join(" ")].some(name => normalized(name) === normalized(displayName)))) throw new Error(`Les véhicules de ${displayName} ne correspondent pas au nom propriétaire historique.`);
         const phone = requiredText(vehicleRows[0].owner_phone, `Téléphone historique de ${displayName}`, 5, 32);
         if (vehicleRows.some(row => normalized(row.owner_phone) !== normalized(phone))) throw new Error(`Les téléphones historiques sont incohérents pour ${displayName}.`);
         if (vehicleRows.some(row => row.owner_user_id)) throw new Error(`Au moins un véhicule de ${displayName} est déjà lié à un compte partenaire.`);
