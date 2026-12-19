@@ -12,7 +12,7 @@
     <title>Rent Car Service | Location de voiture à Antananarivo</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=20261126-condition-contrast-v2"><link rel="stylesheet" href="client-harmony.css?v=20261219-admin-lock-link-v1">
+    <link rel="stylesheet" href="style.css?v=20261126-condition-contrast-v2"><link rel="stylesheet" href="client-harmony.css?v=20261219-staff-login-options-v1">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="reviews.css?v=20261109-reviews-3">
   <link rel="stylesheet" href="theme-system.css?v=20261124-footer-nav-button-text-v1">
@@ -309,7 +309,14 @@
             <a href="sell.html?v=20261103-sales-supabase">Vendre une voiture</a>
             <button type="button" onclick="openTab('fun')">Médias &amp; divertissement</button>
             <button type="button" onclick="openTab('contact')">Nous contacter</button><a href="confidentialite.html">Confidentialité</a>
-            <a class="footer-admin-link" href="admin.html" aria-label="Accès administrateur" title="Accès administrateur"><i class="fas fa-lock" aria-hidden="true"></i></a>
+            <details class="footer-staff-access">
+                <summary><i class="fas fa-users" aria-hidden="true"></i> Connexion staff</summary>
+                <div class="footer-staff-options">
+                    <a href="admin.html">Admin</a>
+                    <a href="partner.html">Partenaire</a>
+                    <a href="team.html">Chauffeur</a>
+                </div>
+            </details>
         </nav>
         <div id="social-links" class="social-footer"></div>
     </div>

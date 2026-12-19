@@ -70,5 +70,6 @@ button.dashboard-metric-action{cursor:pointer;font:inherit;transition:border-col
 .dashboard-shortcuts .dashboard-shortcut-primary{background:#0d5c8f;color:#fff;border-color:#0d5c8f}.dashboard-shortcuts .dashboard-shortcut-primary:hover{background:#0b1f33;color:#fff;border-color:#0b1f33}
 @media(max-width:680px){.dashboard-shortcuts .dashboard-shortcut-primary{width:100%;text-align:center;min-height:44px}}
 .dashboard-welcome-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
-.dashboard-finance-link{white-space:nowrap}
-@media(max-width:680px){.dashboard-welcome-actions{width:100%;justify-content:flex-start}.dashboard-finance-link{width:100%;white-space:normal}}
+.dashboard-finance-link{white-space:nowrap;min-height:48px;padding:12px 18px;gap:9px;border-radius:11px;box-shadow:0 4px 12px #0d5c8f2b}
+.dashboard-finance-link:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@media(max-width:680px){.dashboard-welcome-actions{width:100%;justify-content:flex-start}.dashboard-finance-link{width:100%;min-height:50px;justify-content:center;white-space:normal}}
