@@ -82,44 +82,69 @@
   ],
   "playlists": [
     {
-      "nom": "Top 100 mondial",
+      "nom": "Monde · Top 100",
       "logo": "https://www.youtube.com/s/desktop/12e7d7a5/img/favicon_144x144.png",
       "link": "https://www.youtube.com/playlist?list=PLDIoUOhQQPlXr63I_vwF9GD8sAKh77dWU"
     },
     {
-      "nom": "Top 100 Madagascar",
+      "nom": "Madagascar · Top 100",
       "logo": "https://www.youtube.com/s/desktop/12e7d7a5/img/favicon_144x144.png",
       "link": "https://www.youtube.com/playlist?list=PLMmVJHHEJ42_LhtubfC2ENSGMz6MlljfC"
     },
     {
-      "nom": "Top 100 France",
+      "nom": "France · Top 100",
       "logo": "https://www.youtube.com/s/desktop/12e7d7a5/img/favicon_144x144.png",
       "link": "https://www.youtube.com/playlist?list=PL4fGSI1pDJn7bK3y1Hx-qpHBqfr6cesNs"
     },
     {
-      "nom": "Afrique — Afrobeats — Vevo Playlist",
+      "nom": "Afrique · Afrobeats",
       "logo": "https://www.youtube.com/s/desktop/12e7d7a5/img/favicon_144x144.png",
       "link": "https://www.youtube.com/playlist?list=PL9tY0BWXOZFufJOabZGuV93QVdZzouWyc"
     },
     {
-      "nom": "France — Pop moderne — French Music",
+      "nom": "France · Pop",
       "logo": "https://www.youtube.com/s/desktop/12e7d7a5/img/favicon_144x144.png",
       "link": "https://www.youtube.com/playlist?list=PLlqiW6siyh8qnRuKraWx3yNgrvB6VEtwf"
     },
     {
-      "nom": "Madagascar — Musique malgache — Malagasy Playlist",
+      "nom": "Madagascar · Musique malgache",
       "logo": "https://www.youtube.com/s/desktop/12e7d7a5/img/favicon_144x144.png",
       "link": "https://www.youtube.com/playlist?list=PLCSRhXTPrcvE_whGFLTc9sXWNI0k8kRfb"
     },
     {
-      "nom": "Monde — Jazz classique — Top Jazz Classics",
+      "nom": "Monde · Jazz classique",
       "logo": "https://www.youtube.com/s/desktop/12e7d7a5/img/favicon_144x144.png",
       "link": "https://www.youtube.com/playlist?list=PL8F6B0753B2CCA128"
     },
     {
-      "nom": "Monde — Reggae classique — All-Time Reggae",
+      "nom": "Monde · Reggae classique",
       "logo": "https://www.youtube.com/s/desktop/12e7d7a5/img/favicon_144x144.png",
       "link": "https://www.youtube.com/playlist?list=PLjF50Dlp9ieks26oOKahUFiRTj18o6YGt"
+    },
+    {
+      "nom": "Monde · Cover versions",
+      "logo": "https://www.youtube.com/s/desktop/12e7d7a5/img/favicon_144x144.png",
+      "link": "https://www.youtube.com/playlist?list=PLkF4DRqaz__YuMy5Xpr0IL5XmELHiUUSo"
+    },
+    {
+      "nom": "Monde · Acoustique",
+      "logo": "https://www.youtube.com/s/desktop/12e7d7a5/img/favicon_144x144.png",
+      "link": "https://www.youtube.com/playlist?list=PLygVSMl3xyks6zFuJKmTbE1Ztw8tvSfj6"
+    },
+    {
+      "nom": "Monde · Pop rock",
+      "logo": "https://www.youtube.com/s/desktop/12e7d7a5/img/favicon_144x144.png",
+      "link": "https://www.youtube.com/playlist?list=PLGBuKfnErZlCyQVIJCgIaipRAzjfLIaPe"
+    },
+    {
+      "nom": "Monde · Slow songs",
+      "logo": "https://www.youtube.com/s/desktop/12e7d7a5/img/favicon_144x144.png",
+      "link": "https://www.youtube.com/playlist?list=PLe-Px6Hdxep3wT-CU4kBrdpHbLwHL4dOE"
+    },
+    {
+      "nom": "Monde · Love songs",
+      "logo": "https://www.youtube.com/s/desktop/12e7d7a5/img/favicon_144x144.png",
+      "link": "https://www.youtube.com/playlist?list=PLp6_QWqDFsYLj3jNSVoyxbqiDsOW4mtza"
     }
   ]
 }
