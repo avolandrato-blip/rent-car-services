@@ -1,9 +1,9 @@
 {
   "hero": {
-    "titre": "Location de voitures à Antananarivo",
-    "slogan": "Déplacez-vous en toute liberté, au juste prix.",
-    "description": "Découvrez notre flotte de véhicules entretenus avec soin pour vos déplacements en ville et sur les routes de Madagascar. Choisissez une location avec ou sans chauffeur, selon vos besoins.",
-    "image": "https://raw.githubusercontent.com/avolandrato-blip/rent-car-services/main/images/cars-clean/i30-accueil.png"
+    "titre": "Votre mobilité, notre priorité.",
+    "slogan": "Louez la voiture qu’il vous faut, avec ou sans chauffeur.",
+    "description": "Pour vos déplacements quotidiens, vos sorties, vos voyages et vos besoins professionnels, trouvez la solution adaptée à votre budget.",
+    "image": "images/hero-fleet.jpg"
   },
   "colors": {
     "text_hero": "#ffffff",
