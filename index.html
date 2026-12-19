@@ -117,12 +117,12 @@
                             <label>Véhicule<select id="booking-vehicle" required></select></label>
                             <label>Zone d’utilisation du véhicule autour de Tana<select id="booking-distance-band" required><option value="0_30">Tana -&gt; 30 km</option><option value="30_100">Tana -&gt; 100 km</option><option value="100_200">Tana -&gt; 200 km</option><option value="over_200">Tana -&gt; +200 km</option></select><small id="booking-distance-note" class="field-note">La limite porte sur la distance du trajet aller vers la destination; le retour n’est pas compté une seconde fois.</small></label><div id="booking-distance-prices" class="booking-distance-prices" aria-live="polite" aria-label="Tarifs par palier"></div>
                             <div class="date-range">
-                                <label>Date de départ<input id="booking-start-date" type="date" required></label>
+                                <label>Date de départ<input id="booking-start-date" type="date" min="2027-01-15" required></label>
                                 <label>Heure de départ<select id="booking-start-time" required><option value="07:00">07h00</option><option value="19:00">19h00</option></select></label>
                                 <label>Date de retour<input id="booking-end-date" type="date" required></label>
                                 <label>Heure de retour<select id="booking-end-time" required><option value="18:00">18h00</option><option value="06:00">06h00</option></select></label>
                             </div>
-                            <small id="booking-time-guidance" class="field-note">Les dates passées sont permises pour les régularisations. La demande reste soumise à la disponibilité réelle du véhicule et du créneau choisi.</small>
+                            <small id="booking-time-guidance" class="field-note">Les réservations en ligne sont acceptées pour une date de départ à partir du 15 janvier 2027. La demande reste soumise à la disponibilité réelle du véhicule et du créneau choisi.</small>
                             <div class="booking-multi-period" aria-labelledby="booking-multi-period-title">
                                 <div class="booking-multi-period-head">
                                     <div><strong id="booking-multi-period-title">Plusieurs dates de location</strong><small class="field-note">Ajoutez des dates isolées ou des périodes continues. Le véhicule reste disponible entre deux périodes.</small></div>
@@ -333,7 +333,7 @@
     <script src="navigation.js?v=20260929-1"></script>
     <script src="contract-terms.js?v=20261124-chauffeur-contract-terms-v2"></script>
     <script src="booking-periods.js?v=20261115-multi-period-documents"></script>
-<script src="script.js?v=20261210-quote-vehicle-loading-fix"></script><script src="client-signature.js?v=20261114-signature-modal-panel-fix"></script><script src="quote.js?v=20261008-1"></script><script src="quote-interactions.js?v=20261210-multi-quote-items"></script>
+<script src="script.js?v=20261219-client-start-cutoff"></script><script src="client-signature.js?v=20261114-signature-modal-panel-fix"></script><script src="quote.js?v=20261008-1"></script><script src="quote-interactions.js?v=20261210-multi-quote-items"></script>
     <script src="enhancements.js?v=20261119-client-submit-feedback-v1"></script>
     <script src="partner-requests.js?v=20261215-driver-options-v1"></script>
     <script src="client-invoice-link.js?v=20261027-invoice-redirect-fix"></script>

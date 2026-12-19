@@ -800,6 +800,11 @@ function renderBookingDistancePrices(vehicle) {
     panel.hidden = false;
     panel.innerHTML = `<div class="booking-distance-prices-title"><strong>Tarifs de ${escapeFunHtml(vehicle.name || vehicle.nom || 'la voiture choisie')}</strong><span>Choisissez un palier pour voir le prix correspondant.</span></div><ul class="booking-distance-price-list">${rows}</ul><small class="booking-distance-price-note">Prix de location hors options et autres frais éventuels. Le palier sélectionné est encadré.</small>`;
 }
+const PUBLIC_BOOKING_START_MIN_DATE = '2027-01-15';
+const PUBLIC_BOOKING_START_MIN_LABEL = '15 janvier 2027';
+function findBookingStartBeforeMinimum(segments) {
+    return segments.find(period => period.start.slice(0, 10) < PUBLIC_BOOKING_START_MIN_DATE) || null;
+}
 function getBookingSegments() {
     const startDate = document.getElementById('booking-start-date')?.value;
     const startTime = document.getElementById('booking-start-time')?.value || '07:00';
@@ -836,7 +841,7 @@ function addBookingPeriod() {
     const row = document.createElement('div');
     row.className = 'booking-extra-period';
     row.dataset.periodIndex = String(index);
-    row.innerHTML = `<div class="booking-extra-period-title"><strong>Période ${index}</strong><button type="button" class="btn btn-link booking-remove-period">Supprimer</button></div><div class="date-range"><label>Date de départ<input data-period-start-date type="date" required></label><label>Heure de départ<select data-period-start-time><option value="07:00">07h00</option><option value="19:00">19h00</option></select></label><label>Date de retour<input data-period-end-date type="date" required></label><label>Heure de retour<select data-period-end-time><option value="18:00">18h00</option><option value="06:00">06h00</option></select></label></div>`;
+    row.innerHTML = `<div class="booking-extra-period-title"><strong>Période ${index}</strong><button type="button" class="btn btn-link booking-remove-period">Supprimer</button></div><div class="date-range"><label>Date de départ<input data-period-start-date type="date" min="${PUBLIC_BOOKING_START_MIN_DATE}" required></label><label>Heure de départ<select data-period-start-time><option value="07:00">07h00</option><option value="19:00">19h00</option></select></label><label>Date de retour<input data-period-end-date type="date" required></label><label>Heure de retour<select data-period-end-time><option value="18:00">18h00</option><option value="06:00">06h00</option></select></label></div>`;
     container.appendChild(row);
     row.querySelectorAll('input,select').forEach(el => el.addEventListener('input', updateBookingQuote));
     row.querySelector('.booking-remove-period')?.addEventListener('click', () => { row.remove(); [...container.children].forEach((item, i) => item.querySelector('strong').textContent = `Période ${i + 2}`); updateBookingQuote(); });
@@ -915,6 +920,12 @@ function updateBookingQuote() {
     }
     renderBookingDistancePrices(vehicle);
     const aggregate = getBookingQuotes(vehicle);
+    const beforeMinimum = findBookingStartBeforeMinimum(aggregate.segments);
+    if (beforeMinimum) {
+        if (quote) quote.textContent = `Les réservations en ligne doivent commencer à partir du ${PUBLIC_BOOKING_START_MIN_LABEL}.`;
+        if (mini) mini.innerHTML = `<strong>Date de départ trop tôt</strong><span>Choisissez une date à partir du ${PUBLIC_BOOKING_START_MIN_LABEL} pour chaque période.</span>`;
+        return;
+    }
     if (!vehicle || !aggregate.segments.length || aggregate.invalid) {
         if (quote) quote.textContent = '';
         if (mini) mini.innerHTML = '<strong>Récapitulatif du prix</strong><span>Sélectionnez le véhicule et des périodes valides.</span>';
@@ -961,6 +972,8 @@ async function submitReservation(event) {
     const vehicle = bookingVehicles.find(item => item.id === document.getElementById('booking-vehicle').value);
     const aggregate = getBookingQuotes(vehicle);
     if (!vehicle || !aggregate.segments.length || aggregate.invalid) { result.className = 'booking-result booking-error'; result.textContent = 'Vérifiez le véhicule et toutes les périodes choisies.'; return; }
+    const beforeMinimum = findBookingStartBeforeMinimum(aggregate.segments);
+    if (beforeMinimum) { result.className = 'booking-result booking-error'; result.textContent = `Les réservations en ligne sont acceptées pour un départ à partir du ${PUBLIC_BOOKING_START_MIN_LABEL}. Corrigez toutes les périodes concernées.`; return; }
     for (const item of aggregate.segments) {
         if (getVehicleAvailability(vehicle.id, item.start, item.end) !== 'available') { result.className = 'booking-result booking-error'; result.textContent = `Le véhicule est indisponible sur la période ${formatBookingPeriod(item)}.`; return; }
     }
