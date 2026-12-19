@@ -6,14 +6,14 @@
       "description": "Les conditions et le tarif sont communiqués avant la remise du véhicule."
     },
     {
-      "titre": "Véhicules contrôlés",
+      "titre": "État du véhicule",
       "icon": "fa-clipboard-check",
-      "description": "Le kilométrage, le niveau de carburant, les clés et les accessoires sont vérifiés à la remise et à la restitution."
+      "description": "Le kilométrage, le niveau de carburant, les clés et les accessoires peuvent être relevés à la remise et à la restitution."
     },
     {
-      "titre": "Assistance",
-      "icon": "fa-shield-alt",
-      "description": "En cas d’incident, mettez les personnes en sécurité, prévenez immédiatement le loueur et suivez ses instructions."
+      "titre": "En cas d’incident",
+      "icon": "fa-phone",
+      "description": "Prévenez immédiatement le loueur, indiquez le lieu et suivez les instructions communiquées."
     }
   ],
   "conditions": [

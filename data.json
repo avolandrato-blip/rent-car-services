@@ -1,7 +1,7 @@
 {
   "features": [
     { "titre": "Autonomie", "icon": "fa-key", "description": "Liberté totale de conduite sans chauffeur." },
-    { "titre": "Sécurité", "icon": "fa-shield-alt", "description": "Véhicules révisés avant chaque départ." }
+    { "titre": "Informations véhicule", "icon": "fa-clipboard-check", "description": "Les caractéristiques et les éléments disponibles sont présentés avant la remise du véhicule." }
   ],
   "voitures": [
     {

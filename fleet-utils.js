@@ -57,7 +57,7 @@
     const model = vehicle?.model || vehicle?.name || 'véhicule';
     const transmission = vehicle?.transmission ? `avec boîte ${vehicle.transmission.toLowerCase()}` : '';
     const seats = vehicle?.seats ? `et ${vehicle.seats} places` : '';
-    const driver = vehicle?.driver_mode === 'with_driver' ? 'avec chauffeur' : 'pour vos déplacements en toute liberté';
+    const driver = vehicle?.driver_mode === 'with_driver' ? 'avec chauffeur' : 'pour vos déplacements selon la formule choisie';
     return `Profitez d’un ${model} ${transmission} ${seats}, confortable et pratique ${driver}.`.replace(/\s+/g, ' ').trim();
   }
 
