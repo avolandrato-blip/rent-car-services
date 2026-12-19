@@ -456,7 +456,7 @@ h1,h2,h3,h4,.section-title,#brand-name{font-family:'Manrope',sans-serif;letter-s
 .section-title{font-size:clamp(1.8rem,3vw,2.45rem);color:var(--primary-deep);margin:0 0 28px}
 .section-title::after{width:54px;height:4px;background:var(--accent);border-radius:9px;margin:12px 0 0}
 .hero{min-height:clamp(560px,74vh,760px);height:auto;background-position:center;background-size:cover;border-radius:0 0 30px 30px;overflow:hidden}
-.hero::before{background:linear-gradient(90deg,rgba(9,30,48,.88) 0%,rgba(18,59,85,.62) 48%,rgba(18,59,85,.18) 100%)}
+.hero::before{background:linear-gradient(90deg,rgba(5,21,33,.93) 0%,rgba(12,45,66,.76) 48%,rgba(18,59,85,.34) 100%)}
 .hero-content{width:min(1160px,calc(100% - 40px));max-width:none;text-align:left;padding:100px 0 80px;margin:0 auto}
 #hero-title{max-width:680px;font-size:clamp(2.5rem,6vw,5rem);line-height:1.04;margin-bottom:20px}
 #hero-slogan{max-width:650px;font-size:clamp(1.1rem,2.2vw,1.55rem);font-weight:700;line-height:1.35}
