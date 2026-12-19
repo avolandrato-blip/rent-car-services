@@ -396,7 +396,15 @@ async function loadFun() {
     }
 
     data.radios = [...new Map(data.radios.filter(radio => radio?.url).map(radio => [radio.url, radio])).values()];
-    data.playlists = [...new Map(data.playlists.filter(playlist => /youtube\.com|youtu\.be/i.test(playlist?.link || '')).map(playlist => [playlist.link, playlist])).values()];
+    // Une même playlist peut arriver avec des paramètres YouTube différents : on déduplique par son ID réel.
+    const uniquePlaylists = new Map();
+    data.playlists
+        .filter(playlist => /youtube\.com|youtu\.be/i.test(playlist?.link || '') && getYouTubePlaylistId(playlist.link))
+        .forEach(playlist => {
+            const playlistId = getYouTubePlaylistId(playlist.link);
+            if (!uniquePlaylists.has(playlistId)) uniquePlaylists.set(playlistId, playlist);
+        });
+    data.playlists = [...uniquePlaylists.values()].sort((a, b) => String(a.nom || '').localeCompare(String(b.nom || ''), 'fr', { sensitivity: 'base', numeric: true }));
 
     document.getElementById('radios-grid').innerHTML = `
         <div class="entertainment-panel">
@@ -407,7 +415,7 @@ async function loadFun() {
             <audio id="radio-player" class="audio-player" controls preload="none"></audio>
         </div>
         <div class="entertainment-panel youtube-panel">
-            <div class="entertainment-panel-heading"><i class="fab fa-youtube"></i><div><h3>Playlists YouTube</h3><p>Top 100 mondial, Madagascar et France.</p></div></div>
+            <div class="entertainment-panel-heading"><i class="fab fa-youtube"></i><div><h3>Playlists YouTube</h3><p>Classement par pays, genre et style musical.</p></div></div>
             <label class="entertainment-label" for="youtube-playlist-select">Playlist</label>
             <select id="youtube-playlist-select" class="entertainment-select"></select>
             <h4 id="youtube-playlist-title" class="youtube-playlist-title">Aucune playlist sélectionnée</h4>

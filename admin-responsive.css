@@ -84,3 +84,15 @@
   #app-view .actions .btn,#app-view .actions>a.btn{min-height:44px}
   #app-view .partner-portal-action{width:100%;justify-content:center}
 }
+
+
+/* Calendrier mobile : les filtres et boutons restent dans leur colonne, sans débordement horizontal. */
+@media (max-width:620px){
+  #app-view .calendar-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:10px;overflow:hidden}
+  #app-view .calendar-filter-label{min-width:0;width:100%;}
+  #app-view .calendar-filter-label input,
+  #app-view .calendar-filter-label select{width:100%;min-width:0;max-width:100%;}
+  #app-view .calendar-month-controls{grid-column:1/-1;width:100%;display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:8px;}
+  #app-view .calendar-month-controls .btn{width:100%;min-width:0;padding-inline:4px;}
+  #app-view .calendar-month-hint{grid-column:1/-1;line-height:1.4;}
+}
