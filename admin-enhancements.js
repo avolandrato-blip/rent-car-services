@@ -283,12 +283,46 @@
     window.refreshOfficeCustomers();
   }
 
+  function ensureBookingSettingsControl(form) {
+    if ($('settings-booking-open')) return;
+    const field = document.createElement('div');
+    field.className = 'field full';
+    field.innerHTML = '<h3>Réservations en ligne</h3><label for="settings-booking-open">État des réservations client</label><select id="settings-booking-open"><option value="true">Ouvertes — les clients peuvent envoyer une demande</option><option value="false">Fermées — les clients voient un message WhatsApp</option></select><small class="field-note">Enregistrez les paramètres pour appliquer le changement au site client. Les réservations déjà enregistrées ne sont pas modifiées.</small>';
+    const seoHeading = [...form.querySelectorAll('h3')].find(heading => heading.textContent.includes('Référencement Google'));
+    if (seoHeading) seoHeading.before(field); else form.prepend(field);
+  }
+
   window.loadSiteSettingsAdmin = async function() {
     const form = $('site-settings-form'); if (!form || !window.rentCarSupabase) return;
+    ensureBookingSettingsControl(form);
     const fallback = {header:{nom:'Rent Car Service',suffixe:'',logo_url:'images/logo.png'},footer:{adresse:'67 Ha Nord Ouest, Parking FJKM SALEMA',telephone:'034 91 207 26',whatsapp:'261349120726',nif:'',stat:''},social_links:{facebook:'',tiktok:'',instagram:'',maps:''},seo:{title:'Rent Car Service | Location de voiture à Antananarivo',description:'Rent Car Service propose la location de voitures avec ou sans chauffeur à Antananarivo et dans les provinces de Madagascar.',canonical:'https://avolandrato-blip.github.io/rent-car-services/'}};
-    const result = await window.rentCarSupabase.from('site_settings').select('settings').eq('id',true).maybeSingle(); const settings = result.data?.settings || fallback;
-    const values = {'settings-name':settings.header?.nom,'settings-suffixe':settings.header?.suffixe,'settings-logo':settings.header?.logo_url,'settings-address':settings.footer?.adresse,'settings-phone':settings.footer?.telephone,'settings-whatsapp':settings.footer?.whatsapp,'settings-nif':settings.footer?.nif,'settings-stat':settings.footer?.stat,'settings-facebook':settings.social_links?.facebook,'settings-tiktok':settings.social_links?.tiktok,'settings-instagram':settings.social_links?.instagram,'settings-maps':settings.social_links?.maps,'settings-seo-title':settings.seo?.title,'settings-seo-description':settings.seo?.description,'settings-seo-canonical':settings.seo?.canonical}; Object.entries(values).forEach(([id,value])=>{if($(id))$(id).value=value||'';});
-    if (!form.dataset.bound) { form.dataset.bound='1'; form.addEventListener('submit',async event=>{event.preventDefault(); const settings={header:{nom:$('settings-name').value.trim(),suffixe:$('settings-suffixe').value.trim(),logo_url:$('settings-logo').value.trim()},footer:{adresse:$('settings-address').value.trim(),telephone:$('settings-phone').value.trim(),whatsapp:$('settings-whatsapp').value.replace(/\D/g,''),nif:$('settings-nif').value.trim(),stat:$('settings-stat').value.trim()},social_links:{facebook:$('settings-facebook').value.trim(),tiktok:$('settings-tiktok').value.trim(),instagram:$('settings-instagram').value.trim(),maps:$('settings-maps').value.trim()},seo:{title:$('settings-seo-title').value.trim(),description:$('settings-seo-description').value.trim(),canonical:$('settings-seo-canonical').value.trim()}}; const saved=await window.rentCarSupabase.from('site_settings').upsert({id:true,settings,updated_at:new Date().toISOString()}); const out=$('settings-result'); if(saved.error){out.textContent=`Erreur : ${saved.error.message}`;out.classList.add('error');}else{out.textContent='Paramètres enregistrés. Ils seront appliqués au prochain chargement du site client.';out.classList.remove('error');} }); }
+    const result = await window.rentCarSupabase.from('site_settings').select('settings').eq('id',true).maybeSingle();
+    if (result.error) { const out = $('settings-result'); if (out) { out.textContent = `Erreur de chargement : ${result.error.message}`; out.classList.add('error'); } return; }
+    const settings = result.data?.settings || fallback;
+    const values = {'settings-name':settings.header?.nom,'settings-suffixe':settings.header?.suffixe,'settings-logo':settings.header?.logo_url,'settings-address':settings.footer?.adresse,'settings-phone':settings.footer?.telephone,'settings-whatsapp':settings.footer?.whatsapp,'settings-nif':settings.footer?.nif,'settings-stat':settings.footer?.stat,'settings-facebook':settings.social_links?.facebook,'settings-tiktok':settings.social_links?.tiktok,'settings-instagram':settings.social_links?.instagram,'settings-maps':settings.social_links?.maps,'settings-seo-title':settings.seo?.title,'settings-seo-description':settings.seo?.description,'settings-seo-canonical':settings.seo?.canonical};
+    Object.entries(values).forEach(([id,value])=>{if($(id))$(id).value=value||'';});
+    $('settings-booking-open').value = settings.booking?.online_open === false ? 'false' : 'true';
+    if (!form.dataset.bound) {
+      form.dataset.bound='1';
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();
+        const out=$('settings-result');
+        const existingResult=await window.rentCarSupabase.from('site_settings').select('settings').eq('id',true).maybeSingle();
+        if(existingResult.error){out.textContent=`Erreur : ${existingResult.error.message}`;out.classList.add('error');return;}
+        const existing=existingResult.data?.settings||{};
+        const settings={
+          ...existing,
+          header:{...(existing.header||{}),nom:$('settings-name').value.trim(),suffixe:$('settings-suffixe').value.trim(),logo_url:$('settings-logo').value.trim()},
+          footer:{...(existing.footer||{}),adresse:$('settings-address').value.trim(),telephone:$('settings-phone').value.trim(),whatsapp:$('settings-whatsapp').value.replace(/\D/g,''),nif:$('settings-nif').value.trim(),stat:$('settings-stat').value.trim()},
+          social_links:{...(existing.social_links||{}),facebook:$('settings-facebook').value.trim(),tiktok:$('settings-tiktok').value.trim(),instagram:$('settings-instagram').value.trim(),maps:$('settings-maps').value.trim()},
+          seo:{...(existing.seo||{}),title:$('settings-seo-title').value.trim(),description:$('settings-seo-description').value.trim(),canonical:$('settings-seo-canonical').value.trim()},
+          booking:{...(existing.booking||{}),online_open:$('settings-booking-open').value==='true'}
+        };
+        const saved=await window.rentCarSupabase.from('site_settings').upsert({id:true,settings,updated_at:new Date().toISOString()});
+        if(saved.error){out.textContent=`Erreur : ${saved.error.message}`;out.classList.add('error');}
+        else{out.textContent='Paramètres enregistrés. Le réglage des réservations est appliqué après actualisation du site client.';out.classList.remove('error');}
+      });
+    }
   };
 
   window.loadQuotes = async function() {

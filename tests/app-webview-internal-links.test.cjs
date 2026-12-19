@@ -18,5 +18,5 @@ test('other local page links open in the same WebView', () => {
   assert.doesNotMatch(admin, /href="sell\.html\?v=20261114-sales-menu"\s+target="_blank"/);
   assert.match(script, /href="games\.html\?v=20261101-snake-swipe"><i class="fas fa-play"><\/i> Ouvrir les mini-jeux/);
   assert.doesNotMatch(script, /href="games\.html\?v=20261101-snake-swipe" target="_blank"/);
-  assert.match(index, /script\.js\?v=20261219-webview-internal-links/);
+  assert.match(index, /script\.js\?v=20261219-booking-controls-v1/);
 });

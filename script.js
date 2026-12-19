@@ -1,4 +1,5 @@
 let siteConfig = {};
+let bookingOnlineOpen = true;
 let activePromo = null;
 let userSelectedTab = false;
 const secureInvoiceLinkRequested = new URLSearchParams(window.location.hash.slice(1)).get('invoice') === 'access';
@@ -30,12 +31,37 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadDistanceBandSettings();
 });
 
+function setClientBookingAvailability(isOpen) {
+    bookingOnlineOpen = Boolean(isOpen);
+    const form = document.getElementById('booking-form');
+    const bookingAd = document.getElementById('ads-slot-booking');
+    const existingNotice = document.getElementById('booking-closed-notice');
+    if (form) form.classList.toggle('hidden', !bookingOnlineOpen);
+    if (bookingAd && !bookingOnlineOpen) bookingAd.classList.add('hidden');
+    if (bookingOnlineOpen) {
+        existingNotice?.remove();
+        return;
+    }
+    if (!form || existingNotice) return;
+    const panel = form.closest('.booking-panel');
+    if (!panel) return;
+    const notice = document.createElement('div');
+    notice.id = 'booking-closed-notice';
+    notice.className = 'notice booking-closed-notice';
+    notice.setAttribute('role', 'status');
+    notice.setAttribute('aria-live', 'polite');
+    const phone = String(siteConfig.footer?.whatsapp || '261349120726').replace(/\D/g, '');
+    notice.innerHTML = `Les réservations en ligne sont temporairement fermées. Pour toute demande, <a href="https://wa.me/${phone}" target="_blank" rel="noopener noreferrer">contactez-nous sur WhatsApp</a>.`;
+    form.before(notice);
+}
+
 async function loadDynamicSiteSettings() {
     if (!window.rentCarSupabase) return;
     const { data } = await window.rentCarSupabase.from('site_settings').select('settings').eq('id', true).maybeSingle();
     if (!data?.settings) return;
     const merge = (a, b) => Object.keys(b || {}).reduce((out, key) => { out[key] = b[key] && typeof b[key] === 'object' && !Array.isArray(b[key]) ? merge(out[key] || {}, b[key]) : b[key]; return out; }, { ...a });
     siteConfig = merge(siteConfig, data.settings);
+    setClientBookingAvailability(siteConfig.booking?.online_open !== false);
     const seo = siteConfig.seo || {};
     if (seo.title) document.title = seo.title;
     let description = document.querySelector('meta[name="description"]');
@@ -158,7 +184,7 @@ async function loadAds() {
             const content = `<img src="${escapePublicHtml(image)}" alt="${escapePublicHtml(ad.alt_text || ad.title || 'Annonce')}" loading="lazy">${copy}`;
             return target ? `<a href="${escapePublicHtml(target)}" target="_blank" rel="sponsored noopener noreferrer">${content}</a>` : `<div>${content}</div>`;
         }).join('');
-        slot.classList.toggle('hidden', !placedAds.length);
+        slot.classList.toggle('hidden', !placedAds.length || (placement === 'booking' && !bookingOnlineOpen));
     });
 }
 async function loadHome() {
@@ -969,6 +995,7 @@ function checkAvailability() {
 async function submitReservation(event) {
     event.preventDefault();
     const result = document.getElementById('booking-result');
+    if (!bookingOnlineOpen) { result.className = 'booking-result booking-error'; result.textContent = 'Les réservations en ligne sont temporairement fermées. Contactez-nous sur WhatsApp pour votre demande.'; return; }
     const vehicle = bookingVehicles.find(item => item.id === document.getElementById('booking-vehicle').value);
     const aggregate = getBookingQuotes(vehicle);
     if (!vehicle || !aggregate.segments.length || aggregate.invalid) { result.className = 'booking-result booking-error'; result.textContent = 'Vérifiez le véhicule et toutes les périodes choisies.'; return; }
