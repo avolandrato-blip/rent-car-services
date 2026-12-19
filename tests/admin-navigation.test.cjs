@@ -40,5 +40,5 @@ test('les sous-menus restent utilisables au toucher sur petit écran', () => {
   assert.match(css, /\.nav-group>summary:focus-visible/);
   assert.match(css, /@media\(max-width:820px\)/);
   assert.match(css, /flex-wrap:wrap/);
-  assert.match(css, /\.nav-submenu button\{min-height:40px/);
+  assert.match(css, /\.nav-submenu button,#app-view \.nav-submenu \.nav-link\{min-height:44px/);
 });

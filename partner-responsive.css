@@ -38,6 +38,12 @@
   overscroll-behavior-x: contain;
 }
 
+.btn,
+button { touch-action: manipulation; }
+.actions .btn,
+.section-head > .btn { min-height: 44px; }
+.calendar-event { overflow-wrap: anywhere; }
+
 @media (max-width: 650px) {
   .main { padding: 16px 12px 28px; }
   .card { padding: 16px; }
@@ -49,9 +55,11 @@
   .field.full { grid-column: auto; }
   .toolbar { align-items: stretch; }
   .toolbar > * { min-width: 0; flex-basis: 100%; }
-  .actions { width: 100%; }
+  .actions { width: 100%; gap: 8px; }
   .actions .btn,
-  .section-head > .btn { min-height: 44px; }
+  .section-head > .btn { min-height: 46px; }
+  .actions .btn { flex: 1 1 100%; width: 100%; }
+  .section-head .actions { display: grid; grid-template-columns: 1fr; }
   .field input,
   .field select,
   .field textarea,

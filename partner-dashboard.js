@@ -1,6 +1,7 @@
 (() => {
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   const dateInTana = value => new Intl.DateTimeFormat('en-CA', { timeZone: 'Indian/Antananarivo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(value ? new Date(value) : new Date());
+  const tanaMidnight = (year, monthNumber, day = 1) => new Date(Date.UTC(year, monthNumber - 1, day) - 3 * 60 * 60 * 1000);
   const contractEndBefore = (date, days = 1) => {
     const value = new Date(`${date}T00:00:00Z`);
     value.setUTCDate(value.getUTCDate() - days);
@@ -15,18 +16,26 @@
   };
   const partnerAuthEmail = login => `p_${normalizePartnerLogin(login)}@partner.rent-car-service.local`;
   const legacyPartnerAuthEmail = login => `${normalizePartnerLogin(login)}@partner.rent-car-service.local`;
-  const helpers = { esc, dateInTana, contractEndBefore, canAccessPartnerPage, reservationPaid, normalizePartnerLogin, partnerAuthEmail, legacyPartnerAuthEmail };
+  const helpers = { esc, dateInTana, tanaMidnight, contractEndBefore, canAccessPartnerPage, reservationPaid, normalizePartnerLogin, partnerAuthEmail, legacyPartnerAuthEmail };
   if (typeof module !== 'undefined' && module.exports) module.exports = helpers;
   if (typeof document === 'undefined') return;
 
   const db = window.rentCarSupabase;
   const $ = id => document.getElementById(id);
-  const state = { user: null, profile: null, vehicles: [], reservations: [], maintenances: [], payments: [], tab: 'overview', busy: false };
+  const state = { user: null, profile: null, vehicles: [], reservations: [], calendarReservations: [], maintenances: [], payments: [], tab: 'overview', busy: false, refreshAgain: false };
   const statuses = { pre_reserved: 'En attente', reserved: 'Confirmée', completed: 'Terminée', cancelled: 'Annulée', available: 'Disponible', maintenance: 'En maintenance', inactive: 'Inactive', contract_ended: 'Fin de contrat' };
   const money = value => `${Math.round(Number(value || 0)).toLocaleString('fr-FR')} Ar`;
   const dateTime = value => value ? new Date(value).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
   const dateOnly = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString('fr-FR') : '—';
   const todayTana = () => dateInTana(new Date());
+  function calendarMonthRange() {
+    const month = $('calendar-month')?.value || todayTana().slice(0, 7);
+    const match = /^(\d{4})-(\d{2})$/.exec(month);
+    const [year, monthNumber] = match ? match.slice(1).map(Number) : todayTana().slice(0, 7).split('-').map(Number);
+    const start = tanaMidnight(year, monthNumber);
+    const end = tanaMidnight(year, monthNumber + 1);
+    return { start: start.toISOString(), end: end.toISOString() };
+  }
   const getExpiryDefault = () => state.profile?.access_ends_on ? contractEndBefore(state.profile.access_ends_on, 1) : '';
   const setMessage = (text = '', kind = 'info') => {
     const element = $('app-message');
@@ -178,24 +187,28 @@
 
   async function signOut() {
     await db.auth.signOut();
-    state.user = null; state.profile = null; state.vehicles = []; state.reservations = []; state.payments = []; state.maintenances = [];
+    state.user = null; state.profile = null; state.vehicles = []; state.reservations = []; state.calendarReservations = []; state.payments = []; state.maintenances = [];
     showLogin('Vous êtes déconnecté.');
   }
 
   async function fetchOwnedData() {
-    const [vehicleResult, reservationResult, maintenanceResult] = await Promise.all([
+    const { start: calendarStart, end: calendarEnd } = calendarMonthRange();
+    const [vehicleResult, reservationResult, maintenanceResult, calendarResult] = await Promise.all([
       db.from('vehicles').select('id,uid,name,slug,make,model,registration_number,owner_user_id,description,price_per_day,price_12h,price_24h,driver_mode,driver_fee,extra_driver_fee,transmission,fuel,seats,status,image_urls,fleet_group,contract_start_date,contract_end_date,created_at').order('created_at', { ascending: false }).limit(500),
       db.from('partner_safe_reservations').select('id,reference,vehicle_id,partner_user_id,customer_name,customer_phone,whatsapp_phone,customer_email,customer_address,customer_license,customer_cin,start_at,end_at,days,total_amount,manual_discount_type,manual_discount_value,manual_discount_amount,deposit_amount,payment_status,status,with_driver,trip_from,trip_to,delivery_fee,recovery_fee,notes,rate_12h,payment_method,created_at').order('created_at', { ascending: false }).limit(1000),
       db.from('maintenance').select('id,vehicle_id,start_at,end_at,reason,maintenance_type').order('start_at', { ascending: false }).limit(500),
+      db.from('partner_calendar_reservations').select('vehicle_id,start_at,end_at,status').lt('start_at', calendarEnd).gt('end_at', calendarStart).limit(2000),
     ]);
     if (vehicleResult.error) throw new Error(`Chargement des voitures impossible : ${vehicleResult.error.message}`);
     if (reservationResult.error) throw new Error(`Chargement des réservations impossible : ${reservationResult.error.message}`);
     if (maintenanceResult.error) throw new Error(`Chargement du calendrier impossible : ${maintenanceResult.error.message}`);
+    if (calendarResult.error) throw new Error(`Chargement des périodes réservées impossible : ${calendarResult.error.message}`);
     const rawReservations = reservationResult.data || [];
     const assignedVehicleIds = new Set(rawReservations.filter(row => row.partner_user_id === state.user?.id).map(row => row.vehicle_id));
     state.vehicles = (vehicleResult.data || []).filter(vehicle => vehicle.owner_user_id === state.user?.id || assignedVehicleIds.has(vehicle.id));
     const visibleVehicleIds = new Set(state.vehicles.map(vehicle => vehicle.id));
     state.reservations = rawReservations.filter(row => visibleVehicleIds.has(row.vehicle_id));
+    state.calendarReservations = (calendarResult.data || []).filter(row => visibleVehicleIds.has(row.vehicle_id));
     state.maintenances = (maintenanceResult.data || []).filter(row => visibleVehicleIds.has(row.vehicle_id));
     const ids = state.reservations.map(row => row.id);
     state.payments = [];
@@ -279,23 +292,24 @@
     const host = $('calendar-view');
     const month = $('calendar-month').value || todayTana().slice(0, 7);
     const [year, monthNumber] = month.split('-').map(Number);
-    const first = new Date(year, monthNumber - 1, 1);
+    const first = new Date(Date.UTC(year, monthNumber - 1, 1));
     if (Number.isNaN(first.getTime())) return;
     const days = new Date(year, monthNumber, 0).getDate();
     const selectedId = $('calendar-vehicle').value || 'all';
     const vehicles = state.vehicles.filter(vehicle => selectedId === 'all' || vehicle.id === selectedId);
-    const monthStart = new Date(year, monthNumber - 1, 1);
-    const monthEnd = new Date(year, monthNumber, 1);
-    const weekdayOffset = (first.getDay() + 6) % 7;
+    const weekdayOffset = (first.getUTCDay() + 6) % 7;
     const headings = ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.'].map(day => `<div class="calendar-heading">${day}</div>`).join('');
     const cards = Array.from({ length: weekdayOffset }, () => '<div class="calendar-day other"></div>');
     for (let day = 1; day <= days; day += 1) {
-      const dayStart = new Date(year, monthNumber - 1, day), dayEnd = new Date(year, monthNumber - 1, day + 1);
+      const dayStart = tanaMidnight(year, monthNumber, day), dayEnd = tanaMidnight(year, monthNumber, day + 1);
       const events = [];
       vehicles.forEach(vehicle => {
-        const reservations = state.reservations.filter(row => row.vehicle_id === vehicle.id && !['cancelled'].includes(row.status) && new Date(row.start_at) < dayEnd && new Date(row.end_at) > dayStart);
+        const reservations = state.calendarReservations.filter(row => row.vehicle_id === vehicle.id && new Date(row.start_at) < dayEnd && new Date(row.end_at) > dayStart);
         const maintenance = state.maintenances.filter(row => row.vehicle_id === vehicle.id && new Date(row.start_at) < dayEnd && new Date(row.end_at) > dayStart);
-        reservations.forEach(row => events.push(`<span class="calendar-event ${row.status === 'pre_reserved' ? 'pending' : ''}" title="${esc(`${vehicleLabel(vehicle)} · ${row.reference} · ${row.customer_name}`)}">${esc(vehicleLabel(vehicle))} · ${esc(row.reference)}</span>`));
+        reservations.forEach(row => {
+          const label = row.status === 'pre_reserved' ? 'Pré-réservée' : row.status === 'reserved' ? 'Réservée' : 'Occupée';
+          events.push(`<span class="calendar-event ${row.status === 'pre_reserved' ? 'pending' : ''}" title="${esc(`${vehicleLabel(vehicle)} · ${label}`)}">${esc(vehicleLabel(vehicle))} · ${label}</span>`);
+        });
         maintenance.forEach(row => events.push(`<span class="calendar-event maintenance" title="${esc(row.reason || 'Maintenance')}">${esc(vehicleLabel(vehicle))} · ${esc(row.reason || 'Blocage')} <button type="button" aria-label="Supprimer le blocage" data-partner-remove-block="${esc(row.id)}">×</button></span>`));
       });
       cards.push(`<div class="calendar-day"><strong>${day}</strong>${events.join('')}</div>`);
@@ -310,7 +324,7 @@
   }
 
   async function refreshAll() {
-    if (state.busy) return;
+    if (state.busy) { state.refreshAgain = true; return; }
     state.busy = true;
     $('refresh-button').disabled = true;
     setMessage('Actualisation des données…');
@@ -328,6 +342,10 @@
     } finally {
       state.busy = false;
       $('refresh-button').disabled = false;
+      if (state.refreshAgain) {
+        state.refreshAgain = false;
+        queueMicrotask(() => refreshAll());
+      }
     }
   }
 
@@ -486,7 +504,7 @@
     $('calendar-refresh').addEventListener('click', refreshAll);
     $('reservation-filter').addEventListener('change', renderReservations);
     $('calendar-month').value = todayTana().slice(0, 7);
-    $('calendar-month').addEventListener('change', renderCalendar);
+    $('calendar-month').addEventListener('change', refreshAll);
     $('calendar-vehicle').addEventListener('change', renderCalendar);
     document.querySelectorAll('.nav [data-tab]').forEach(button => button.addEventListener('click', () => openTab(button.dataset.tab)));
     document.querySelectorAll('[data-open-tab]').forEach(button => button.addEventListener('click', () => openTab(button.dataset.openTab)));
