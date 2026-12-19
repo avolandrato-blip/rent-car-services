@@ -497,6 +497,8 @@ h1,h2,h3,h4,.section-title,#brand-name{font-family:'Manrope',sans-serif;letter-s
 .driver-hero-card{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:30px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:var(--card-shadow);margin:42px 0 48px}
 .driver-hero-card img{display:block;width:100%;height:300px;object-fit:cover}
 .driver-hero-card>div{padding:28px 30px 28px 0}.driver-hero-card h2{font-size:clamp(1.5rem,3vw,2.2rem);color:var(--primary-deep);margin:8px 0 10px}.driver-hero-card p{color:#5f7180}
+.driver-hero-card-text-only{display:block;padding:0 30px}
+.driver-hero-card-text-only>div{padding:28px 0}
 .driver-card{border-color:var(--line);box-shadow:var(--card-shadow);border-radius:18px}.driver-card-body{padding:22px}
 footer{background:var(--primary-deep)!important;color:#eaf1f5;border-top:0;margin-top:70px}
 .footer-marketing{border-bottom-color:rgba(255,255,255,.16)}
