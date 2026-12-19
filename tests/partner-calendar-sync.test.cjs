@@ -8,6 +8,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const admin = read('admin.html');
 const adminResponsive = read('admin-responsive.css');
 const partner = read('partner-dashboard.js');
+const partnerPage = read('partner.html');
 const partnerResponsive = read('partner-responsive.css');
 const partnerActions = read('partner-actions.js');
 const fleet = read('fleet-utils.js');
@@ -53,8 +54,13 @@ test('les réservations du partenaire restent canoniques et bloquent le calendri
 });
 
 test('les commandes calendrier et actions restent utilisables sur mobile', () => {
-  assert.match(adminResponsive, /nav-submenu \.partner-portal-link\{grid-column:1\/-1/);
+  assert.match(adminResponsive, /partner-portal-link\{grid-column:1\/\-1/);
   assert.match(adminResponsive, /\.nav-submenu button,#app-view \.nav-submenu \.nav-link\{min-height:44px/);
   assert.match(partnerResponsive, /\.actions \.btn \{ flex: 1 1 100%; width: 100%; \}/);
   assert.match(partnerResponsive, /#calendar-view \{ max-width: 100%; overflow-x: auto/);
+  assert.match(partnerResponsive, /font-size: 16px !important/);
+  assert.match(partnerResponsive, /min-height: 52px/);
+  assert.match(partnerResponsive, /#app-view \.btn\.primary,[\s\S]*?background-color: #08476f !important/);
+  assert.match(partnerResponsive, /#app-view \.btn\.outline,[\s\S]*?color: #10283d !important/);
+  assert.match(partnerPage, /partner-responsive\.css\?v=20261219-partner-mobile-buttons-v2/);
 });
