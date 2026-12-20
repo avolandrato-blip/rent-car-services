@@ -38,7 +38,7 @@
     });
   }
 
-  async function printPreviewDocument(id, kind) {
+  async function printPreviewDocument(id, kind, download = false) {
     const status = $('admin-preview-status');
     let printTab = null;
     try {
@@ -46,16 +46,19 @@
       const signatureState = window.getLessorSignatureState?.() || {};
       if (signatureState.loading) throw new Error('La signature enregistrée est encore en cours de chargement. Réessayez dans un instant.');
       if (signatureState.error) throw new Error(`Signature du loueur indisponible : ${signatureState.error}`);
-      printTab = window.open('', '_blank');
-      if (!printTab) throw new Error('Autorisez les fenêtres surgissantes pour GitHub Pages puis réessayez.');
-      printTab.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Préparation du document</title><body>Chargement des signatures…</body></html>');
+      if (!download) {
+        printTab = window.open('', '_blank');
+        if (!printTab) throw new Error('Autorisez les fenêtres surgissantes pour GitHub Pages puis réessayez.');
+        printTab.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Préparation du document</title><body>Chargement des signatures…</body></html>');
+      }
       const { data, error } = await window.rentCarSupabase.rpc('get_admin_reservation_document_signatures', { p_reservation_id: id });
       if (error) throw error;
       const signatures = Array.isArray(data) ? data[0] : data;
       const savedSignature = signatures?.lessor_signature_data || window.getLessorSignatureForPrint?.() || '';
       if (!savedSignature) throw new Error('Votre signature permanente est introuvable. Vérifiez le panneau Signature puis réessayez.');
       const clientSignature = signatures?.client_signature_data || '';
-      await window.printDocument(id, kind, savedSignature, clientSignature, printTab);
+      if (download) await window.downloadDocumentPdf(id, kind, savedSignature, clientSignature);
+      else await window.printDocument(id, kind, savedSignature, clientSignature, printTab);
       if (!clientSignature && status) {
         status.hidden = false;
         status.textContent = 'Document généré, mais aucune signature client temporaire n’est enregistrée pour cette réservation. Utilisez « Faire signer par le client » puis régénérez le document.';
@@ -96,7 +99,7 @@
     $('admin-preview-backdrop')?.remove();
     const paid = groupPaid;
     const title = kind === 'invoice' ? 'Prévisualisation de la facture' : 'Prévisualisation du contrat';
-    document.body.insertAdjacentHTML('beforeend', `<div id="admin-preview-backdrop" class="admin-modal-backdrop"><div class="admin-modal" role="dialog" aria-modal="true"><h2>${title}</h2><div class="admin-preview-content"><h3>Rent Car Service</h3><p><strong>Référence :</strong> ${esc(reservation.reference)}<br><strong>Client :</strong> ${esc(reservation.customer_name)}<br><strong>Téléphone :</strong> ${esc(reservation.customer_phone || '—')}<br><strong>Véhicule :</strong> ${esc(vehicle.name || vehicle.model || '—')}<br>${groupPeriods}<strong>Formule :</strong> ${reservation.with_driver ? 'Avec chauffeur' : 'Sans chauffeur'}<br><strong>Total avant remise :</strong> ${money(groupGross)}<br>${groupDiscount ? `<strong>Remise :</strong> − ${money(groupDiscount)}<br>` : ''}<strong>Total à payer :</strong> ${money(groupTotal)}<br><strong>Acompte payé :</strong> ${money(paid)}<br><strong>Reste à payer :</strong> ${money(Math.max(0, groupTotal - paid))}</p>${kind === 'contract' ? '<p>Le contrat complet comprendra les conditions de location, les informations CIN et permis, les conditions de restitution et les signatures.</p>' : '<p>La facture complète reprendra le détail financier enregistré pour cette réservation.</p>'}</div><p id="admin-preview-status" class="notice" hidden></p><div class="modal-actions"><button type="button" class="btn outline" onclick="document.getElementById(\'admin-preview-backdrop\')?.remove()">Fermer</button><button type="button" class="btn outline" onclick="window.openAdminSignatureModal?.('${esc(id)}')">Faire signer sur place</button><button type="button" class="btn outline" onclick="window.sendCustomerSignatureLink?.('${esc(id)}')">Envoyer le lien par WhatsApp</button><button type="button" class="btn primary" onclick="window.printPreviewDocument(\'${esc(id)}\',\'${esc(kind)}\')">Imprimer / générer</button></div></div></div>`);
+    document.body.insertAdjacentHTML('beforeend', `<div id="admin-preview-backdrop" class="admin-modal-backdrop"><div class="admin-modal" role="dialog" aria-modal="true"><h2>${title}</h2><div class="admin-preview-content"><h3>Rent Car Service</h3><p><strong>Référence :</strong> ${esc(reservation.reference)}<br><strong>Client :</strong> ${esc(reservation.customer_name)}<br><strong>Téléphone :</strong> ${esc(reservation.customer_phone || '—')}<br><strong>Véhicule :</strong> ${esc(vehicle.name || vehicle.model || '—')}<br>${groupPeriods}<strong>Formule :</strong> ${reservation.with_driver ? 'Avec chauffeur' : 'Sans chauffeur'}<br><strong>Total avant remise :</strong> ${money(groupGross)}<br>${groupDiscount ? `<strong>Remise :</strong> − ${money(groupDiscount)}<br>` : ''}<strong>Total à payer :</strong> ${money(groupTotal)}<br><strong>Acompte payé :</strong> ${money(paid)}<br><strong>Reste à payer :</strong> ${money(Math.max(0, groupTotal - paid))}</p>${kind === 'contract' ? '<p>Le contrat complet comprendra les conditions de location, les informations CIN et permis, les conditions de restitution et les signatures.</p>' : '<p>La facture complète reprendra le détail financier enregistré pour cette réservation.</p>'}</div><p id="admin-preview-status" class="notice" hidden></p><div class="modal-actions"><button type="button" class="btn outline" onclick="document.getElementById(\'admin-preview-backdrop\')?.remove()">Fermer</button><button type="button" class="btn outline" onclick="window.openAdminSignatureModal?.('${esc(id)}')">Faire signer sur place</button><button type="button" class="btn outline" onclick="window.sendCustomerSignatureLink?.('${esc(id)}')">Envoyer le lien par WhatsApp</button><button type="button" class="btn outline" onclick="window.printPreviewDocument(\'${esc(id)}\',\'${esc(kind)}\',true)">Télécharger PDF</button><button type="button" class="btn primary" onclick="window.printPreviewDocument(\'${esc(id)}\',\'${esc(kind)}\')">Imprimer / générer</button></div></div></div>`);
   }
 
   function showCustomerDetails(id) {
