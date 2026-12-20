@@ -1,0 +1,84 @@
+/* Modal d’aperçu contrat/facture : garder les actions accessibles sur petit écran. */
+#admin-preview-backdrop.admin-modal-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2000 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box;
+  padding: 16px;
+  overflow-y: auto !important;
+  background: rgba(8, 20, 30, .66);
+  overscroll-behavior: contain;
+}
+
+#admin-preview-backdrop > .admin-modal {
+  display: flex !important;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(720px, calc(100vw - 32px)) !important;
+  max-height: calc(100dvh - 32px) !important;
+  margin: auto;
+  overflow: hidden !important;
+}
+
+#admin-preview-backdrop .admin-preview-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#admin-preview-backdrop .modal-actions {
+  display: flex !important;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+#admin-preview-backdrop .modal-actions .btn {
+  flex: 1 1 145px;
+  min-width: 0;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  #admin-preview-backdrop.admin-modal-backdrop {
+    align-items: flex-start !important;
+    padding: max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom));
+  }
+
+  #admin-preview-backdrop > .admin-modal {
+    width: 100% !important;
+    max-height: calc(100vh - 20px) !important;
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    margin: auto 0;
+    padding: 16px 14px max(12px, env(safe-area-inset-bottom));
+    border-radius: 16px;
+  }
+
+  #admin-preview-backdrop .admin-preview-content {
+    padding: 12px;
+  }
+
+  #admin-preview-backdrop .modal-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding-top: 10px;
+    background: inherit;
+  }
+
+  #admin-preview-backdrop .modal-actions .btn {
+    width: 100%;
+    min-height: 48px;
+    padding: 9px 7px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+}
