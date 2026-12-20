@@ -15,62 +15,11 @@
   const reservation = id => (typeof reservations !== 'undefined' ? reservations.find(r => r.id === id) : null);
   const vehicle = r => (r && typeof vehicles !== 'undefined' ? vehicles.find(v => v.id === r.vehicle_id) || {} : {});
   const paid = r => typeof paidFor === 'function' ? paidFor(r) : Number(r?.deposit_amount || 0);
-  const printWindow = (html, existing) => { const w = existing || window.open('', '_blank'); if (!w) return alert('Autorisez les fenêtres pop-up pour générer le document.'); w.document.open(); w.document.write(html); w.document.close(); };
-  async function downloadHtmlAsPdf(html, filename) {
-    if (!window.html2pdf) {
-      await new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.3/html2pdf.bundle.min.js';
-        script.onload = resolve;
-        script.onerror = () => reject(new Error('La bibliothèque PDF n’a pas pu être chargée. Vérifiez la connexion Internet puis réessayez.'));
-        document.head.appendChild(script);
-      });
-    }
-    const parsed = new DOMParser().parseFromString(html, 'text/html');
-    parsed.querySelectorAll('script').forEach(script => script.remove());
-    const iframe = document.createElement('iframe');
-    iframe.setAttribute('aria-hidden', 'true');
-    iframe.style.cssText = 'position:fixed;left:-12000px;top:0;width:820px;height:1200px;border:0;';
-    document.body.appendChild(iframe);
-    try {
-      const doc = iframe.contentDocument;
-      doc.open(); doc.write('<!doctype html>' + parsed.documentElement.outerHTML); doc.close();
-      await new Promise(resolve => { if (doc.readyState === 'complete') resolve(); else iframe.onload = resolve; });
-      await Promise.all([...doc.images].map(image => image.decode?.().catch(() => undefined) || Promise.resolve()));
-      if (doc.fonts?.ready) await doc.fonts.ready;
-      const safeName = String(filename || 'DOCUMENT').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'DOCUMENT';
-      const pdfBlob = await window.html2pdf().set({
-        margin: [8, 8, 8, 8],
-        image: { type: 'jpeg', quality: 0.96 },
-        html2canvas: { scale: 1.35, useCORS: true, allowTaint: false, logging: false, windowWidth: 820 },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['css', 'legacy'], avoid: ['.document-signatures', '.sign', '.rf-signatures', 'tr'] }
-      }).from(doc.body).outputPdf('blob');
-      if (!(pdfBlob instanceof Blob) || pdfBlob.type !== 'application/pdf') throw new Error('Le fichier PDF n’a pas pu être créé.');
-      if (window.AndroidPdfBridge && typeof window.AndroidPdfBridge.savePdf === 'function') {
-        const base64 = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
-          reader.onerror = () => reject(new Error('Lecture du PDF impossible.'));
-          reader.readAsDataURL(pdfBlob);
-        });
-        window.AndroidPdfBridge.savePdf(`${safeName}.pdf`, base64);
-      } else {
-        const url = URL.createObjectURL(pdfBlob);
-        const link = document.createElement('a');
-        link.href = url; link.download = `${safeName}.pdf`; link.style.display = 'none';
-        document.body.appendChild(link); link.click(); link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 120000);
-      }
-    } finally {
-      iframe.remove();
-    }
-  }
-  window.downloadHtmlAsPdf = downloadHtmlAsPdf;
+  const printWindow = (html, existing) => { const w = existing || window.open('', '_blank'); if (!w) return alert('Autorisez les fenêtres pop-up pour générer le document.'); w.document.write(html); w.document.close(); };
   const theme = window.RentCarDocumentTheme || {};
   const styles = theme.styles || `body{font:12px Arial;line-height:1.35;padding:28px;color:#111;max-width:850px;margin:auto}h1{text-align:center;font-size:19px;margin:0 0 14px}h2{font-size:14px;margin:14px 0 5px}.intro{text-align:justify}.grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}.box{border:1px solid #777;padding:8px;margin:6px 0}.line{border-bottom:1px solid #555;display:inline-block;min-width:190px}.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:45px;min-height:105px}.small{font-size:11px}.total{font-weight:bold;font-size:15px}.page-break{page-break-before:always}.document-brand{display:flex;align-items:center;gap:12px;margin:0 0 12px}.document-brand img{display:block;width:64px;height:64px;object-fit:contain}.document-brand h1{text-align:left;margin:0}@media print{.document-brand{margin-bottom:3mm}.document-brand img{width:15mm;height:15mm}}@media print{body{padding:18px}}@page{size:A4;margin:8mm}@media print{body{padding:0;max-width:none;margin:0}.contract-document.without-driver{font:10pt/1.14 Arial;color:#111}.contract-document.without-driver .contract-header{margin-bottom:3mm}.contract-document.without-driver h1{font-size:12pt;margin:0 0 2mm}.contract-document.without-driver h2{font-size:10pt;margin:3mm 0 1mm;padding-bottom:1mm;break-after:avoid;page-break-after:avoid}.contract-document.without-driver p{margin:0 0 2mm}.contract-document.without-driver .contract-content{column-count:2;column-gap:7mm;column-fill:balance}.contract-document.without-driver .subarticle{break-inside:avoid;page-break-inside:avoid}.contract-document.without-driver .grid{display:block;margin:1mm 0}.contract-document.without-driver .grid>div{margin:0 0 1mm}.contract-document.without-driver .sign{margin-top:4mm;min-height:17mm;gap:8mm;break-inside:avoid;page-break-inside:avoid}}`;
 
-  async function printContractOrInvoice(id, kind, ownerSignatureDataUrl = '', clientSignatureDataUrl = '', existingPrintTab = null, download = false) {
+  async function printContractOrInvoice(id, kind, ownerSignatureDataUrl = '', clientSignatureDataUrl = '', existingPrintTab = null) {
     const r = reservation(id); if (!r) return; const v = vehicle(r); const isInvoice = kind === 'invoice';
     const allReservations = typeof reservations !== 'undefined' ? reservations : [r];
     const groupedRows = window.RentCarBookingPeriods?.groupReservations(r, allReservations) || [r];
@@ -103,20 +52,20 @@
     const totalDays = bookingRows.reduce((sum, row) => sum + Number(row?.days || 0), 0) || bookingRows.length || 1;
     const deliveryFee = sumField('delivery_fee'), recoveryFee = sumField('recovery_fee'), chauffeurFee = sumField('chauffeur_fee');
     const rentalPeriods = bookingRows.map((row, index) => `Période ${index + 1} : ${dateTime(row.start_at)} → ${dateTime(row.end_at)}`).join(' · ');
-    const printTab = download ? null : (existingPrintTab || window.open('', '_blank'));
-    if (!download && !printTab) return alert('Autorisez les fenêtres pop-up pour générer le document.');
-    if (printTab) printTab.document.write('');
+    const printTab = existingPrintTab || window.open('', '_blank');
+    if (!printTab) return alert('Autorisez les fenêtres pop-up pour générer le document.');
+    printTab.document.write('');
     const withDriver = v.driver_mode === 'with_driver' || Boolean(r.with_driver);
     const requiredIdentityKinds = ['cin_recto','cin_verso'];
     const availableIdentityKinds = withDriver ? requiredIdentityKinds : [...requiredIdentityKinds, 'permis_recto'];
     let documentImages = [];
     if (!isInvoice && window.rentCarSupabase) {
       const found = await window.rentCarSupabase.from('contract_documents').select('document_kind,storage_bucket,storage_path,mime_type').eq('reservation_id', id).eq('storage_bucket', 'contract-documents');
-      if (found.error) { printTab?.close(); alert('Impossible de lire les pièces jointes. Le contrat n’a pas été généré afin d’éviter une annexe incomplète.'); return; }
+      if (found.error) { printTab.close(); alert('Impossible de lire les pièces jointes. Le contrat n’a pas été généré afin d’éviter une annexe incomplète.'); return; }
       for (const doc of (found.data || [])) {
         if (!availableIdentityKinds.includes(doc.document_kind) || !['image/jpeg','image/png','image/webp'].includes(doc.mime_type) || !String(doc.storage_path || '').startsWith(`${id}/`)) continue;
         const signed = await window.rentCarSupabase.storage.from('contract-documents').createSignedUrl(doc.storage_path, 900);
-        if (signed.error || !signed.data?.signedUrl) { printTab?.close(); alert('Impossible de charger une pièce d’identité. Le contrat n’a pas été généré. Vérifiez votre connexion et réessayez.'); return; }
+        if (signed.error || !signed.data?.signedUrl) { printTab.close(); alert('Impossible de charger une pièce d’identité. Le contrat n’a pas été généré. Vérifiez votre connexion et réessayez.'); return; }
         documentImages.push({kind: doc.document_kind, url: signed.data.signedUrl});
       }
     }
@@ -156,9 +105,7 @@
     const documentBody = isInvoice
       ? '<section class="document-section"><h2>Détail de la facture</h2>' + periodTable + '<div class="document-finance"><div class="document-note"><b>Merci pour votre confiance.</b><br>Le solde est à régler avant la remise du véhicule, conformément aux conditions de location.<br>Pour toute question, contactez notre équipe.</div><div class="document-total"><div><span>Total avant remise</span><b>' + money(grossTotal) + '</b></div><div><span>Remise</span><b>− ' + money(totalDiscount) + '</b></div><div><span>Total après remise</span><b>' + money(totalAmount) + '</b></div><div><span>Total en lettres</span><b>' + esc(amountInWords(totalAmount)) + '</b></div><div><span>Acompte</span><b>' + money(amountPaid) + '</b></div><div><span>Reste à payer</span><b>' + money(Math.max(0, totalAmount - amountPaid)) + '</b></div></div></div>' + articles + '</section><div class="document-signatures owner-invoice-signature">' + tenantSignatureCard + ownerSignatureCard + '</div>'
       : '<section class="document-section contract-article-one"><h2>CONTRAT DE LOCATION DE VÉHICULE ' + (withDriver ? 'AVEC' : 'SANS') + ' CHAUFFEUR</h2><p>Le présent contrat est conclu entre le loueur et le locataire identifiés ci-dessus. Il comprend les clauses ci-après, ainsi que les éléments particuliers de véhicule, de trajet, de durée et de prix inscrits à l’article 1.</p>' + details + '</section><section class="document-section contract-articles">' + articles + '</section><div class="document-signatures">' + signatureCards + '</div>';
-    const html = `<html><head><meta charset="utf-8"><title>${exportFilename(isInvoice ? 'FACT' : 'CONT', r.reference)}</title><style>${styles}.document-period-table{table-layout:fixed;font-size:9px}.document-period-table th,.document-period-table td{vertical-align:top;overflow-wrap:anywhere;word-break:normal}.document-period-table th:nth-child(1){width:24%}.document-period-table th:nth-child(2){width:13%}.document-period-table th:nth-child(3){width:19%}.document-period-table th:nth-child(4){width:13%}.document-period-table th:nth-child(5){width:31%}.document-period-total td{background:#f3f7fa}.document-period-grand-total td{font-weight:700;color:#08243a}.document-period-table td:last-child,.document-period-table th:last-child{text-align:left}.document-owner-signature{display:block;width:150px;max-width:100%;height:58px;object-fit:contain;object-position:left center;margin-top:5px}.document-client-signature-image{display:block;max-width:220px;max-height:70px;object-fit:contain;object-position:left center;margin:4px 0}.owner-invoice-signature{grid-template-columns:1fr 1fr}</style></head><body><main class="document-page ${isInvoice ? 'document-invoice' : 'document-contract'}">${header}<div class="document-callout">${isInvoice ? 'Un cadre clair pour une location en toute confiance.' : 'Le présent contrat encadre la mise à disposition du véhicule et les conditions de location convenues.'}</div>${documentBody}${documentAppendix}${theme.footer ? theme.footer() : ''}</main><script>window.addEventListener('load',async()=>{await Promise.all([...document.images].map(image=>image.decode?.().catch(()=>{})||Promise.resolve()));window.print()});<\/script></body></html>`;
-    if (download) await downloadHtmlAsPdf(html, exportFilename(isInvoice ? 'FACT' : 'CONT', r.reference));
-    else printWindow(html, printTab);
+    printWindow(`<html><head><meta charset="utf-8"><title>${exportFilename(isInvoice ? 'FACT' : 'CONT', r.reference)}</title><style>${styles}.document-period-table{table-layout:fixed;font-size:9px}.document-period-table th,.document-period-table td{vertical-align:top;overflow-wrap:anywhere;word-break:normal}.document-period-table th:nth-child(1){width:24%}.document-period-table th:nth-child(2){width:13%}.document-period-table th:nth-child(3){width:19%}.document-period-table th:nth-child(4){width:13%}.document-period-table th:nth-child(5){width:31%}.document-period-total td{background:#f3f7fa}.document-period-grand-total td{font-weight:700;color:#08243a}.document-period-table td:last-child,.document-period-table th:last-child{text-align:left}.document-owner-signature{display:block;width:150px;max-width:100%;height:58px;object-fit:contain;object-position:left center;margin-top:5px}.document-client-signature-image{display:block;max-width:220px;max-height:70px;object-fit:contain;object-position:left center;margin:4px 0}.owner-invoice-signature{grid-template-columns:1fr 1fr}</style></head><body><main class="document-page ${isInvoice ? 'document-invoice' : 'document-contract'}">${header}<div class="document-callout">${isInvoice ? 'Un cadre clair pour une location en toute confiance.' : 'Le présent contrat encadre la mise à disposition du véhicule et les conditions de location convenues.'}</div>${documentBody}${documentAppendix}${theme.footer ? theme.footer() : ''}</main><script>window.addEventListener('load',async()=>{await Promise.all([...document.images].map(image=>image.decode?.().catch(()=>{})||Promise.resolve()));window.print()});<\/script></body></html>`, printTab);
   }
 
   let returnSignatureHasInk=false,returnSignatureDrawing=false;
@@ -204,6 +151,5 @@
   }
 
   window.printDocument = printContractOrInvoice;
-  window.downloadDocumentPdf = (id, kind, ownerSignature = '', clientSignature = '') => printContractOrInvoice(id, kind, ownerSignature, clientSignature, null, true);
   window.printReturnForm = modal;
 })();

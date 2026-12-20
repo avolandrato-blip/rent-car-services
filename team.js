@@ -127,7 +127,7 @@
     const returnDocs=hasRecovery&&mission.status==='in_progress'?'<button id="mission-restitution-form" class="btn outline">Fiche de restitution</button><button id="mission-degradation-form" class="btn outline">Fiche de dégradation</button>':'';
     const savedReturnDocs=hasRecovery&&mission.status==='completed'?`${hasSavedReturn?'<button id="mission-restitution-print" class="btn outline">Réimprimer restitution</button>':''}${hasSavedDamage?'<button id="mission-degradation-print" class="btn outline">Réimprimer dégradation</button>':''}`:'';
     const actions=['assigned','accepted','in_progress'].includes(mission.status)
-      ? `${statusControls}<button id="mission-payment" class="btn outline">Enregistrer un paiement</button><button id="mission-signature" class="btn outline">Faire signer sur place</button><button id="mission-signature-whatsapp" class="btn outline">Envoyer le lien par WhatsApp</button><button id="mission-invoice" class="btn outline">Imprimer la facture</button><button id="mission-invoice-download" class="btn outline">Télécharger PDF facture</button><button id="mission-contract" class="btn outline">Imprimer le contrat</button><button id="mission-contract-download" class="btn outline">Télécharger PDF contrat</button>${returnDocs}`
+      ? `${statusControls}<button id="mission-payment" class="btn outline">Enregistrer un paiement</button><button id="mission-signature" class="btn outline">Faire signer sur place</button><button id="mission-signature-whatsapp" class="btn outline">Envoyer le lien par WhatsApp</button><button id="mission-invoice" class="btn outline">Générer la facture</button><button id="mission-contract" class="btn outline">Générer le contrat</button>${returnDocs}`
       : `${statusControls}${savedReturnDocs}`;
     const title=mission.status==='completed'?'Fin de mission — situation financière':'Situation financière';
     $('mission-detail').innerHTML=`<h3>${esc(typeLabel(mission.mission_type))} — ${esc(reservation.reference||'Réservation')}</h3><p><b>Statut :</b> ${esc(statusLabel(mission.status))}<br><b>Client :</b> ${esc(reservation.customer_name||'—')}<br><b>Téléphone :</b> ${esc(reservation.customer_phone||'—')}<br><b>Adresse de rendez-vous :</b> ${esc(mission.handover_address||reservation.customer_address||'—')}<br><b>Trajet :</b> ${esc(reservation.trip_from||'—')} → ${esc(reservation.trip_to||'—')}<br><b>Véhicule :</b> ${esc(vehicle.name||vehicle.model||'—')} ${vehicle.registration_number?`(${esc(vehicle.registration_number)})`:''}<br><b>Location :</b> ${window.RentCarBookingPeriods?.periodText(reservation,[...state.reservations.values()])||`${formatDate(reservation.start_at)} → ${formatDate(reservation.end_at)}`}<br><b>Mission :</b> ${formatDate(mission.starts_at)} → ${formatDate(mission.expires_at)}${reservation.notes?`<br><b>Note client :</b> ${esc(reservation.notes)}`:''}${mission.notes?`<br><b>Note interne :</b> ${esc(mission.notes)}`:''}${mission.driver_instructions?`<br><b>Consignes :</b> ${esc(mission.driver_instructions)}`:''}</p>${clientRecapHtml(mission,reservation,departure)}<div class="finance"><div>Total réservation : <strong>${money(reservation.total_amount)}</strong></div><div>Total déjà payé : <strong>${money(paidFor(reservation.id))}</strong></div><div>Reste à payer : <strong>${money(balanceFor(reservation))}</strong></div><div>Coût livraison : <strong>${money(mission.custom_delivery_cost)}</strong></div><div>Coût récupération : <strong>${money(mission.custom_recovery_cost)}</strong></div></div><div class="mission-actions">${actions}</div>${dailyScheduleHtml(reservation.id)}<h4>État des lieux au départ</h4>${checklistSummary(departure)}<h4>État des lieux au retour</h4>${checklistSummary(returnCheck)}<h4>${title}</h4>${paymentSummaryHtml(reservation,payments)}<p class="muted">Signature client : ${isSigned(reservation.id,mission)?'enregistrée':'non enregistrée'}</p>`;
@@ -140,8 +140,6 @@
     $('mission-signature-whatsapp')?.addEventListener('click',()=>sendSignatureLink(mission));
     $('mission-invoice')?.addEventListener('click',()=>printMission(mission,'invoice'));
     $('mission-contract')?.addEventListener('click',()=>printMission(mission,'contract'));
-    $('mission-invoice-download')?.addEventListener('click',()=>printMission(mission,'invoice',true));
-    $('mission-contract-download')?.addEventListener('click',()=>printMission(mission,'contract',true));
     $('mission-restitution-form')?.addEventListener('click',()=>openRecoveryDocument(mission,'restitution'));
     $('mission-degradation-form')?.addEventListener('click',()=>openRecoveryDocument(mission,'degradation'));
     $('mission-restitution-print')?.addEventListener('click',()=>printStoredRecoveryDocument(mission,'restitution'));
@@ -371,21 +369,21 @@
     }catch(error){message.className='notice-error';message.textContent=`Paiement non enregistré : ${error?.message||error}`;}
     finally{button.disabled=false;}
   }
-  async function printMission(mission,kind,download=false){
+  async function printMission(mission,kind){
     const reservation={...(state.reservations.get(mission.reservation_id)||{})},vehicle={...(state.vehicles.get(reservation.vehicle_id)||{})};
     window.reservations=[...state.reservations.values()];window.vehicles=[vehicle];window.paidFor=item=>paidFor(item.id);
     if(typeof window.printDocument!=='function')return alert('Générateur de documents indisponible.');
-    let printTab=null;
-    if(!download){printTab=window.open('','_blank');if(!printTab)return alert('Autorisez les fenêtres pop-up pour générer le document.');printTab.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Préparation du document</title><body>Chargement des signatures…</body></html>');}
+    const printTab=window.open('','_blank');
+    if(!printTab)return alert('Autorisez les fenêtres pop-up pour générer le document.');
+    printTab.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Préparation du contrat</title><body>Chargement des signatures…</body></html>');
     try{
       const {data,error}=await db.rpc('get_chauffeur_mission_contract_signatures',{p_mission_id:mission.id});
       if(error)throw error;
       const signatures=Array.isArray(data)?data[0]:data;
       if(!signatures)throw new Error('Cette mission n’est pas accessible avec votre compte chauffeur.');
-      if(download)await window.downloadDocumentPdf(reservation.id,kind,signatures.lessor_signature_data||'',signatures.client_signature_data||'');
-      else await window.printDocument(reservation.id,kind,signatures.lessor_signature_data||'',signatures.client_signature_data||'',printTab);
+      await window.printDocument(reservation.id,kind,signatures.lessor_signature_data||'',signatures.client_signature_data||'',printTab);
     }catch(error){
-      printTab?.close();
+      printTab.close();
       alert(`Impossible de charger les signatures du contrat : ${error?.message||error}`);
     }
   }
