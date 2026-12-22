@@ -3,13 +3,16 @@ let bookingOnlineOpen = true;
 let activePromo = null;
 let userSelectedTab = false;
 const secureInvoiceLinkRequested = new URLSearchParams(window.location.hash.slice(1)).get('invoice') === 'access';
-function promoEligibility(quote) {
-    if (!activePromo) return { valid: true, discount: 0 };
+function promoEligibility(quote, eligibleDays = quote?.days) {
+    const automaticDiscount = Math.max(0, Number(quote?.automaticDiscount || 0));
+    if (!activePromo) return { valid: true, discount: 0, appliedPromoDiscount: 0, automaticDiscount };
     const minimumDays = Number(activePromo.minimum_days || 0);
-    if (minimumDays && Number(quote?.days || 0) < minimumDays) return { valid: false, discount: 0, message: `Le code ${activePromo.code} nécessite une location d’au moins ${minimumDays} jours.` };
-    const promoBasis = Math.max(0, Number(quote?.promoBaseTotal ?? quote?.total ?? 0));
+    if (minimumDays && Number(eligibleDays || 0) < minimumDays) return { valid: false, discount: 0, appliedPromoDiscount: 0, automaticDiscount, message: `Le code ${activePromo.code} nécessite une location d’au moins ${minimumDays} jours.` };
+    const promoBasis = Math.max(0, Number(quote?.promoBaseTotal ?? ((quote?.total ?? 0) + automaticDiscount)));
     const raw = activePromo.discount_type === 'percent' ? promoBasis * Number(activePromo.discount_value || 0) / 100 : Number(activePromo.discount_value || 0);
-    return { valid: true, discount: Math.min(promoBasis, Math.max(0, raw)) };
+    const candidate = Math.round(Math.min(promoBasis, Math.max(0, raw)));
+    const applies = candidate > automaticDiscount;
+    return { valid: true, discount: applies ? candidate - automaticDiscount : 0, appliedPromoDiscount: applies ? candidate : 0, automaticDiscount };
 }
 function setClientTheme(theme) {
     document.body.dataset.theme = theme;
@@ -911,6 +914,8 @@ function calculateBookingQuote(vehicle, start, end, rentalType) {
     const distanceBand = document.getElementById('booking-distance-band')?.value || '0_30';
     const band = distanceBandConfig[distanceBand] || distanceBandConfig['0_30'];
     let baseRentalAmount = 0;
+    let rentalBeforeAutoDiscount = 0;
+    let automaticDiscount = 0;
     let requiresQuote = false;
     let quoteReason = '';
     if (distanceBand === '0_30') {
@@ -920,9 +925,11 @@ function calculateBookingQuote(vehicle, start, end, rentalType) {
         else if (billedHours <= 36) baseRentalAmount = rate24 + rate12;
         else if (billedHours <= 48) baseRentalAmount = rate24 * 2;
         else {
-            baseRentalAmount = rate12 * days;
+            rentalBeforeAutoDiscount = rate12 * days;
+            baseRentalAmount = rentalBeforeAutoDiscount;
             const discountRate = days >= 10 ? 0.10 : days >= 5 ? 0.03 : 0;
             baseRentalAmount = Math.round(baseRentalAmount * (1 - discountRate));
+            automaticDiscount = Math.max(0, rentalBeforeAutoDiscount - baseRentalAmount);
         }
     } else {
         const bandRate = Math.max(0, Number(vehicle[band.priceKey] || 0) - dailySurcharge);
@@ -936,10 +943,11 @@ function calculateBookingQuote(vehicle, start, end, rentalType) {
     const chauffeur = extraDriverRequested ? driverRate * days : 0;
     const bandRate = Number(vehicle[band.priceKey] || 0);
     if (requiresQuote) return { hours, billedHours, days, rate12: clientRate12, rate24: clientRate24, rentalAmount: 0, delivery: 0, recovery: 0, chauffeur: 0, distanceBand, band, bandRate, requiresQuote, quoteReason, total: 0 };
+    if (!rentalBeforeAutoDiscount) rentalBeforeAutoDiscount = baseRentalAmount;
     const partnerSurcharge = dailySurcharge * days;
     const rentalAmount = baseRentalAmount + partnerSurcharge;
-    const promoBaseTotal = dailySurcharge > 0 ? baseRentalAmount : undefined;
-    return { hours, billedHours, days, rate12: clientRate12, rate24: clientRate24, rentalAmount, rentalBaseAmount: baseRentalAmount, partnerSurcharge, promoBaseTotal, delivery, recovery, chauffeur, distanceBand, band, bandRate, requiresQuote, quoteReason, total: rentalAmount + delivery + recovery + chauffeur };
+    const promoBaseTotal = dailySurcharge > 0 ? rentalBeforeAutoDiscount : rentalBeforeAutoDiscount + delivery + recovery + chauffeur;
+    return { hours, billedHours, days, rate12: clientRate12, rate24: clientRate24, rentalAmount, rentalBaseAmount: baseRentalAmount, rentalBeforeAutoDiscount, automaticDiscount, partnerSurcharge, promoBaseTotal, delivery, recovery, chauffeur, distanceBand, band, bandRate, requiresQuote, quoteReason, total: rentalAmount + delivery + recovery + chauffeur };
 }
 function updateBookingQuote() {
     const selectedGroup = (window.bookingFleets || []).find(item => item.id === document.getElementById('booking-vehicle')?.value);
@@ -973,10 +981,11 @@ function updateBookingQuote() {
         if (submit) submit.innerHTML = '<i class="fas fa-file-invoice"></i> Demander un devis';
         return;
     }
-    const promoState = promoEligibility(aggregate.segments[0].quote), promoDiscount = promoState.discount, finalTotal = Math.max(0, aggregate.total - promoDiscount);
+    const promoState = promoEligibility(aggregate.segments[0].quote, durationDays), promoDiscount = promoState.discount, finalTotal = Math.max(0, aggregate.total - promoDiscount);
     const deposit = Number(document.getElementById('booking-deposit')?.value || 0);
     const periods = aggregate.segments.map((item, i) => `${i + 1}. ${formatBookingPeriod(item)}`).join(' · ');
-    if (quote) quote.textContent = `${periods} — location ${formatMGA(aggregate.rental)} + options ${formatMGA(aggregate.options)}${promoDiscount ? ` − promo ${formatMGA(promoDiscount)}` : ''} = ${formatMGA(finalTotal)}. Acompte : ${formatMGA(deposit)}. Reste : ${formatMGA(Math.max(0, finalTotal - deposit))}.`;
+    const promoNote = promoState.appliedPromoDiscount ? ` Code promo ${activePromo.code} appliqué : ${formatMGA(promoState.appliedPromoDiscount)}, en remplacement de la remise automatique de ${formatMGA(promoState.automaticDiscount)}.` : activePromo && promoState.automaticDiscount ? ` Code promo non appliqué : la remise automatique de ${formatMGA(promoState.automaticDiscount)} est plus avantageuse.` : '';
+    if (quote) quote.textContent = `${periods} — location ${formatMGA(aggregate.rental)} + options ${formatMGA(aggregate.options)} = ${formatMGA(aggregate.total)}.${promoNote} Total final : ${formatMGA(finalTotal)}. Acompte : ${formatMGA(deposit)}. Reste : ${formatMGA(Math.max(0, finalTotal - deposit))}.`;
     if (mini) mini.innerHTML = `<strong>Total estimatif : ${formatMGA(finalTotal)}</strong><span>${durationDays} jour(s) estimé(s) · ${aggregate.segments.length} période(s) · ${periods}</span>`;
     const balanceNote = document.getElementById('booking-balance-note'); if (balanceNote) balanceNote.textContent = `Reste à payer au moment de récupérer la voiture : ${formatMGA(Math.max(0, finalTotal - deposit))}.`;
     if (submit) submit.innerHTML = '<i class="fas fa-paper-plane"></i> Confirmer et soumettre la demande';
@@ -1012,8 +1021,13 @@ async function submitReservation(event) {
     for (const item of aggregate.segments) {
         if (getVehicleAvailability(vehicle.id, item.start, item.end) !== 'available') { result.className = 'booking-result booking-error'; result.textContent = `Le véhicule est indisponible sur la période ${formatBookingPeriod(item)}.`; return; }
     }
+    if (document.getElementById('booking-promo')?.value.trim()) {
+        const promoValidation = await validatePromoCode();
+        if (!promoValidation.valid) { result.className = 'booking-result booking-error'; result.textContent = promoValidation.message; return; }
+    }
     const deposit = Math.max(0, Number(document.getElementById('booking-deposit').value || 0));
-    const promoState = promoEligibility(aggregate.segments[0].quote), promoDiscount = promoState.discount;
+    const durationDays = aggregate.segments.reduce((sum, item) => sum + Number(item.quote.days || 0), 0);
+    const promoState = promoEligibility(aggregate.segments[0].quote, durationDays), promoDiscount = promoState.discount;
     const totalAmount = Math.max(0, aggregate.total - promoDiscount);
     if (deposit > totalAmount) { result.className = 'booking-result booking-error'; result.textContent = 'L’acompte ne peut pas dépasser le montant total.'; return; }
     const paymentMethod = document.getElementById('booking-payment-method').value || null;
@@ -1029,7 +1043,7 @@ async function submitReservation(event) {
     const rpcName = segments.length > 1 ? 'create_public_multi_period_reservation' : 'create_public_distance_reservation';
     const rpcPayload = segments.length > 1 ? { ...basePayload, segments } : { ...basePayload, start_at: segments[0].start_at, end_at: segments[0].end_at };
     const { data: created, error } = await window.rentCarSupabase.rpc(rpcName, { p_payload: rpcPayload });
-    if (error) { result.className = 'booking-result booking-error'; result.textContent = 'Impossible d’enregistrer la demande. Vérifiez les disponibilités ou contactez-nous par WhatsApp.'; console.error(error); return; }
+    if (error) { result.className = 'booking-result booking-error'; result.textContent = /code|promo|promotion|réservation en cours|déjà associé/i.test(error.message || '') ? error.message : 'Impossible d’enregistrer la demande. Vérifiez les disponibilités ou contactez-nous par WhatsApp.'; console.error(error); return; }
     const data = Array.isArray(created) ? created[0] : created;
     const reservationId = data?.id || data?.reservation_ids?.[0];
     const reference = data?.reference || data?.group_reference;
@@ -1061,6 +1075,8 @@ async function verifyInvoiceOtp(event, credentials) {
     const data = { ...reservation, vehicles: packageData.invoice.vehicle || {} };
     data.total_amount = groupedReservations.reduce((sum, item) => sum + Number(item.total_amount || 0), 0) || Number(data.total_amount || 0);
     data.deposit_amount = groupedReservations.reduce((sum, item) => sum + Number(item.deposit_amount || 0), 0);
+    data.promo_discount = groupedReservations.reduce((sum, item) => sum + Number(item.promo_discount || 0), 0) || Number(data.promo_discount || 0);
+    data.promo_code = groupedReservations.find(item => Number(item.promo_discount || 0) > 0)?.promo_code || data.promo_code || '';
     data.days = groupedReservations.reduce((sum, item) => sum + Number(item.days || 0), 0) || groupedReservations.length || 1;
     document.title = `Facture et contrat ${data.reference || 'location'} — Rent Car Service`;
     const typeLabel = data.rental_type === 'night' ? 'Nuit — 12 h (19h00 à 06h00)' : data.rental_type === '24h' ? '24 heures' : 'Jour — 12 h (07h00 à 18h00)';
@@ -1096,7 +1112,8 @@ async function verifyInvoiceOtp(event, credentials) {
     const vehicleBand = documentTheme.vehicle ? documentTheme.vehicle(contractEscape(vehicle), `${data.vehicles?.transmission || '—'} · ${data.vehicles?.fuel || '—'} · ${data.vehicles?.seats || '—'} places · ${data.with_driver ? 'Avec chauffeur' : 'Sans chauffeur'}`, formatMGA(data.total_amount)) : '';
     const periodGridValue = groupedReservations.map((item, index) => `Période ${index + 1} : ${new Date(item.start_at).toLocaleString('fr-FR')} → ${new Date(item.end_at).toLocaleString('fr-FR')}`).join('<br>');
     const infoGrid = documentTheme.infoGrid ? documentTheme.infoGrid([['Périodes', periodGridValue], ['Trajet', `${contractEscape(data.trip_from || 'Selon destination convenue')} → ${contractEscape(data.trip_to || '—')}`], ['Formule', contractEscape(typeLabel)]]) : '';
-    const invoiceTable = `<table class="document-table"><thead><tr><th>Prestation</th><th>Quantité</th><th>Montant</th></tr></thead><tbody><tr><td>Location du véhicule · ${contractEscape(vehicle)}</td><td>${data.days || 1} jour(s)</td><td>${formatMGA(rentalOnly)}</td></tr><tr><td>Options et services</td><td>Livraison, récupération${Number(data.chauffeur_fee || 0) ? ', chauffeur supplémentaire' : ''}</td><td>${formatMGA(Number(data.delivery_fee || 0) + Number(data.recovery_fee || 0) + Number(data.chauffeur_fee || 0))}</td></tr></tbody></table>`;
+    const invoicePromoNote = data.promo_discount > 0 ? `<p><b>Code promo utilisé :</b> ${contractEscape(data.promo_code)} — remise accordée : ${formatMGA(data.promo_discount)} (déjà déduite du total).</p>` : '';
+    const invoiceTable = `<table class="document-table"><thead><tr><th>Prestation</th><th>Quantité</th><th>Montant</th></tr></thead><tbody><tr><td>Location du véhicule · ${contractEscape(vehicle)}</td><td>${data.days || 1} jour(s)</td><td>${formatMGA(rentalOnly)}</td></tr><tr><td>Options et services</td><td>Livraison, récupération${Number(data.chauffeur_fee || 0) ? ', chauffeur supplémentaire' : ''}</td><td>${formatMGA(Number(data.delivery_fee || 0) + Number(data.recovery_fee || 0) + Number(data.chauffeur_fee || 0))}</td></tr></tbody></table>${invoicePromoNote}`;
     const invoiceFinance = `<div class="document-finance"><div class="document-note"><b>Merci pour votre confiance.</b><br>Le solde est à régler avant la remise du véhicule, conformément aux conditions de location.<br>Pour toute question, contactez notre équipe.</div><div class="document-total"><div><span>Total location</span><b>${formatMGA(data.total_amount)}</b></div><div><span>Acompte</span><b>${formatMGA(data.deposit_amount)}</b></div><div><span>Reste à payer</span><b>${formatMGA(reste)}</b></div></div></div>`;
     const invoiceSignature = `<div class="document-signatures invoice-client-signature"><section class="document-card"><h3>Le loueur</h3><p>ANDRIANASOLO Volandrato — Lu et approuvé</p><div class="document-owner-signature-slot">${lessorStampImage}${lessorSignatureImage}<div class="document-signature-line"></div>Signature du loueur</div></section><section class="document-card"><h3>Signature du client</h3><p>Lu et approuvé</p><div class="client-document-signature-slot" data-client-signature-slot="invoice"><div class="document-signature-line"></div>Signature du client</div></section></div>`;
     const signatures = `<div class="document-signatures"><section class="document-card"><h3>Le locataire</h3><div>Bon pour acceptation — Lu et approuvé</div><div class="client-document-signature-slot" data-client-signature-slot="contract"><div class="document-signature-line"></div>Signature du client</div></section><section class="document-card"><h3>Le loueur</h3><div>ANDRIANASOLO Volandrato — Lu et approuvé</div><div class="document-owner-signature-slot">${lessorStampImage}${lessorSignatureImage}<div class="document-signature-line"></div>Signature du loueur</div></section></div>`;
@@ -1159,15 +1176,53 @@ document.getElementById('booking-rental-type')?.addEventListener('change', syncR
 document.getElementById('booking-start-time')?.addEventListener('change', () => { if (document.getElementById('booking-rental-type')?.value === '24h') { document.getElementById('booking-end-time').value = document.getElementById('booking-start-time').value === '07:00' ? '06:00' : '18:00'; } updateBookingQuote(); });
 
 
-async function validatePromoCode() { const input=document.getElementById('booking-promo'); const code=input?.value.trim().toUpperCase(); activePromo=null; if(code && window.rentCarSupabase){ const {data}=await window.rentCarSupabase.from('promo_codes').select('code,discount_type,discount_value,minimum_days').eq('code',code).eq('active',true).maybeSingle(); activePromo=data||null; input.setCustomValidity(data?'':'Code promo invalide ou inactif.'); } else if(input) input.setCustomValidity(''); updateBookingQuote(); }
+async function validatePromoCode() {
+    const input = document.getElementById('booking-promo');
+    const status = document.getElementById('booking-promo-result');
+    const code = input?.value.trim().toUpperCase();
+    activePromo = null;
+    if (!code) {
+        input?.setCustomValidity('');
+        if (status) status.textContent = '';
+        updateBookingQuote();
+        return { valid: true, message: '' };
+    }
+    if (!window.rentCarSupabase) {
+        const message = 'La vérification du code est indisponible. Réessayez dans un instant.';
+        if (input) input.setCustomValidity(message);
+        if (status) status.textContent = message;
+        return { valid: false, message };
+    }
+    const vehicle = bookingVehicles.find(item => item.id === document.getElementById('booking-vehicle')?.value);
+    const aggregate = getBookingQuotes(vehicle);
+    const days = aggregate.segments.reduce((sum, item) => sum + Number(item.quote.days || 0), 0);
+    let data, error;
+    try {
+        ({ data, error } = await window.rentCarSupabase.rpc('validate_public_promo_code', { p_code: code, p_days: days }));
+    } catch (exception) {
+        console.error('La validation du code promo a échoué.', exception);
+        const message = 'La vérification du code est indisponible. Réessayez dans un instant.';
+        if (input) input.setCustomValidity(message);
+        if (status) status.textContent = message;
+        updateBookingQuote();
+        return { valid: false, message };
+    }
+    const valid = !error && data?.valid === true && data?.promo;
+    const message = error ? 'La vérification du code est indisponible. Réessayez dans un instant.' : (data?.message || 'Code inexistant ou incorrect. Vérifiez la référence de votre facture.');
+    if (valid) activePromo = data.promo;
+    if (input) input.setCustomValidity(valid ? '' : message);
+    if (status) status.textContent = valid ? `Code valable${data.promo.is_invoice_reference ? ' — remise facture de 5 %, valable 3 mois et utilisable une seule fois' : ''}.` : message;
+    updateBookingQuote();
+    return { valid: Boolean(valid), message: valid ? '' : message };
+}
 document.getElementById('booking-promo')?.addEventListener('change', validatePromoCode);
 document.getElementById('booking-promo')?.addEventListener('blur', validatePromoCode);
-document.getElementById('booking-promo')?.addEventListener('input', () => { activePromo = null; document.getElementById('booking-promo')?.setCustomValidity(''); updateBookingQuote(); });
-
-async function validatePromoCode() { const input=document.getElementById('booking-promo'); const code=input?.value.trim().toUpperCase(); activePromo=null; if(code && window.rentCarSupabase){ const {data}=await window.rentCarSupabase.from('promo_codes').select('code,discount_type,discount_value,minimum_days').eq('code',code).eq('active',true).maybeSingle(); activePromo=data||null; input.setCustomValidity(data?'':'Code promo invalide ou inactif.'); } else if(input) input.setCustomValidity(''); updateBookingQuote(); }
-document.getElementById('booking-promo')?.addEventListener('change', validatePromoCode);
-document.getElementById('booking-promo')?.addEventListener('blur', validatePromoCode);
-document.getElementById('booking-promo')?.addEventListener('input', () => { activePromo = null; document.getElementById('booking-promo')?.setCustomValidity(''); updateBookingQuote(); });
+document.getElementById('booking-promo')?.addEventListener('input', () => {
+    activePromo = null;
+    document.getElementById('booking-promo')?.setCustomValidity('');
+    const status = document.getElementById('booking-promo-result'); if (status) status.textContent = '';
+    updateBookingQuote();
+});
 
 function updatePaymentFields() {
     const method = document.getElementById('booking-payment-method')?.value;

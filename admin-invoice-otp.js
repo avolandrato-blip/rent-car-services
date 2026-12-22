@@ -64,6 +64,10 @@
   window.approveDeposit = async function approveDeposit(id) {
     const reservation = reservations.find(item => item.id === id);
     if (!reservation) return;
+    if (Number(reservation.deposit_amount || 0) <= 0) {
+      alert('Aucun acompte positif n’est enregistré. Validez le paiement de l’acompte avant de délivrer la facture et le code promo.');
+      return;
+    }
     const recipient = normalizeWhatsAppNumber(reservation.whatsapp_phone || reservation.customer_phone);
     if (!recipient || !reservation.customer_phone || !reservation.reference) {
       alert('Le numéro WhatsApp, le téléphone de réservation ou la référence est manquant. Vérifiez la fiche client avant de valider l’acompte.');
@@ -90,6 +94,7 @@
     const message = [
       'Rent Car Service — votre acompte est validé.',
       `Référence de réservation : ${reservation.reference}`,
+      `Code promo pour une prochaine réservation : ${reservation.reference} (référence de facture). Remise de 5 %, valable 3 mois et utilisable une seule fois. Non cumulable avec les remises automatiques : seule la remise la plus avantageuse s’applique.`,
       `Téléphone de réservation : ${reservation.customer_phone}`,
       `Code OTP facture : ${otp}`,
       'Ouvrez le lien personnel ci-dessous pour afficher directement la facture et le contrat, sans rien saisir :',

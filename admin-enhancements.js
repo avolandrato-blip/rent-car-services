@@ -96,10 +96,13 @@
     const groupRows = window.RentCarBookingPeriods?.groupReservations(reservation, typeof reservations !== 'undefined' ? reservations : []) || [reservation];
     const groupTotal = groupRows.reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
     const groupPaid = groupRows.reduce((sum, row) => sum + (typeof paidFor === 'function' ? paidFor(row) : Number(row.deposit_amount || 0)), 0);
+    const groupPromoDiscount = groupRows.reduce((sum, row) => sum + Number(row.promo_discount || 0), 0);
+    const groupPromoCode = groupRows.find(row => Number(row.promo_discount || 0) > 0)?.promo_code || '';
+    const promoReceipt = kind === 'invoice' && groupPromoDiscount > 0 ? `<p><strong>Code promo utilisé :</strong> ${esc(groupPromoCode)} — réduction accordée : ${money(groupPromoDiscount)} (déjà déduite du total).</p>` : '';
     const groupPeriods = groupRows.map((row, index) => `<div>Période ${index + 1} : ${new Date(row.start_at).toLocaleString('fr-FR')} → ${new Date(row.end_at).toLocaleString('fr-FR')}</div>`).join('');
     const title = kind === 'invoice' ? 'FACTURE' : 'CONTRAT DE LOCATION';
     const paid = groupPaid;
-    const html = `<html><head><title>${title} ${esc(reservation.reference)}</title><style>body{font:14px Arial;line-height:1.5;padding:35px;color:#0b1f33;max-width:820px;margin:auto}h1{color:#0d5c8f;text-align:center}h2{border-bottom:1px solid #ddd;padding-bottom:8px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 25px}.total{font-size:20px;font-weight:bold;color:#a7700d}.sign{display:flex;justify-content:space-between;margin-top:90px}</style></head><body><h1>${title}</h1><p><strong>Référence :</strong> ${esc(reservation.reference)}<br><strong>Locataire :</strong> ${esc(reservation.customer_name)}<br><strong>Téléphone :</strong> ${esc(reservation.customer_phone)}</p><h2>Véhicule et périodes</h2><div class="grid"><div>Véhicule : ${esc(vehicle.name || vehicle.model || '—')}</div><div>Immatriculation : ${esc(vehicle.registration_number || '—')}</div><div>${groupPeriods}</div><div>Total : ${money(groupTotal)}</div><div>Acompte : ${money(paid)}</div></div><p class="total">Reste à payer : ${money(Math.max(0, groupTotal - paid))}</p>${kind === 'contract' ? '<h2>Conditions</h2><p>Le locataire s’engage à respecter les conditions de location, d’utilisation, de vérification et de restitution du véhicule. Les dommages, retards, pertes, carburant, clés et frais imputables restent dus selon les justificatifs disponibles.</p>' : '<p>Cette facture présente les montants enregistrés pour le groupe de réservation.</p>'}<p>${factAt}</p><div class="sign"><span>LOCATAIRE : ${esc(reservation.customer_name)}<br><br>Signature :</span><span>LOUEUR<br><br>Signature :</span></div><script>window.print()<\/script></body></html>`;
+    const html = `<html><head><title>${title} ${esc(reservation.reference)}</title><style>body{font:14px Arial;line-height:1.5;padding:35px;color:#0b1f33;max-width:820px;margin:auto}h1{color:#0d5c8f;text-align:center}h2{border-bottom:1px solid #ddd;padding-bottom:8px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 25px}.total{font-size:20px;font-weight:bold;color:#a7700d}.sign{display:flex;justify-content:space-between;margin-top:90px}</style></head><body><h1>${title}</h1><p><strong>Référence :</strong> ${esc(reservation.reference)}<br><strong>Locataire :</strong> ${esc(reservation.customer_name)}<br><strong>Téléphone :</strong> ${esc(reservation.customer_phone)}</p><h2>Véhicule et périodes</h2><div class="grid"><div>Véhicule : ${esc(vehicle.name || vehicle.model || '—')}</div><div>Immatriculation : ${esc(vehicle.registration_number || '—')}</div><div>${groupPeriods}</div><div>Total : ${money(groupTotal)}</div><div>Acompte : ${money(paid)}</div></div><p class="total">Reste à payer : ${money(Math.max(0, groupTotal - paid))}</p>${promoReceipt}${kind === 'contract' ? '<h2>Conditions</h2><p>Le locataire s’engage à respecter les conditions de location, d’utilisation, de vérification et de restitution du véhicule. Les dommages, retards, pertes, carburant, clés et frais imputables restent dus selon les justificatifs disponibles.</p>' : '<p>Cette facture présente les montants enregistrés pour le groupe de réservation.</p>'}<p>${factAt}</p><div class="sign"><span>LOCATAIRE : ${esc(reservation.customer_name)}<br><br>Signature :</span><span>LOUEUR<br><br>Signature :</span></div><script>window.print()<\/script></body></html>`;
     const win = window.open('', '_blank'); win.document.write(html); win.document.close();
   }
 
@@ -160,7 +163,7 @@
     const driverRate = Number(vehicle.driver_mode === 'with_driver' ? (vehicle.extra_driver_fee || 0) : (vehicle.driver_fee || 30000));
     const chauffeurFee = options.driver ? driverRate * days : 0;
     const extraFees = deliveryFee + recoveryFee + chauffeurFee;
-    return { vehicle, start, end, hours, billedHours, days, rate12, rate24, rentalBeforeDiscount, durationDiscount, rental, deliveryFee, recoveryFee, chauffeurFee, options: extraFees, total: rental + extraFees, requiresQuote, quoteReason };
+    return { vehicle, start, end, hours, billedHours, days, rate12, rate24, rentalBeforeDiscount, durationDiscount, automaticDiscount: durationDiscount, rental, deliveryFee, recoveryFee, chauffeurFee, options: extraFees, totalBeforeDiscount: rentalBeforeDiscount + extraFees, total: rental + extraFees, requiresQuote, quoteReason };
   }
 
   function officePromoEligibility(quote, promo) {
@@ -169,9 +172,12 @@
     if (minimumDays && Number(quote?.days || 0) < minimumDays) {
       return { valid: false, discount: 0, message: `Le code ${promo.code} nécessite au moins ${minimumDays} jours.` };
     }
-    const base = Number(quote?.total || 0);
+    const automaticDiscount = Math.max(0, Number(quote?.automaticDiscount ?? quote?.durationDiscount ?? 0));
+    const base = Math.max(0, Number(quote?.totalBeforeDiscount ?? (Number(quote?.total || 0) + automaticDiscount)));
     const raw = promo.discount_type === 'percent' ? base * Number(promo.discount_value || 0) / 100 : Number(promo.discount_value || 0);
-    return { valid: true, discount: Math.min(base, Math.max(0, raw)) };
+    const candidate = Math.round(Math.min(base, Math.max(0, raw)));
+    const applies = candidate > automaticDiscount;
+    return { valid: true, discount: applies ? candidate - automaticDiscount : 0, appliedPromoDiscount: applies ? candidate : 0, automaticDiscount };
   }
 
   window.RentCarOfficePricing = { quote: calculateOfficeBookingQuote, promoEligibility: officePromoEligibility };
@@ -221,13 +227,21 @@
       let discount = 0;
       const code = $('office-promo').value.trim().toUpperCase();
       if (code) {
-        const lookup = await db.from('promo_codes').select('code,discount_type,discount_value,minimum_days').eq('code', code).eq('active', true).maybeSingle();
-        if (lookup.error || !lookup.data) return result.textContent = 'Code promo invalide ou inactif.';
-        promo = lookup.data;
+        let lookup;
+        try {
+          lookup = await db.rpc('validate_public_promo_code', { p_code: code, p_days: quote.days });
+        } catch (error) {
+          console.error('La validation du code promo a échoué.', error);
+          return result.textContent = 'La vérification du code est indisponible. Réessayez dans un instant.';
+        }
+        if (lookup.error) return result.textContent = 'La vérification du code est indisponible. Réessayez dans un instant.';
+        if (!lookup.data?.valid || !lookup.data?.promo) return result.textContent = lookup.data?.message || 'Code inexistant ou incorrect. Vérifiez la référence de votre facture.';
+        promo = lookup.data.promo;
         const promoState = officePromoEligibility(quote, promo);
         if (!promoState.valid) return result.textContent = promoState.message;
         discount = promoState.discount;
       }
+      const promoState = promo ? officePromoEligibility(quote, promo) : { appliedPromoDiscount: 0 };
       const total = Math.max(0, quote.total - discount);
       const deposit = Math.max(0, Number($('office-deposit').value || 0));
       if (deposit > total) return result.textContent = 'L’acompte ne peut pas dépasser le montant total après remise.';
@@ -249,13 +263,13 @@
         days: quote.days, distance_band: '0_30', distance_km: null,
         trip_from: $('office-from').value.trim() || null, trip_to: $('office-to').value.trim() || null,
         delivery_fee: quote.deliveryFee, recovery_fee: quote.recoveryFee, chauffeur_fee: quote.chauffeurFee,
-        extra_fees: quote.options, total_amount: total, promo_code: promo?.code || null, promo_discount: discount,
+        extra_fees: quote.options, total_amount: total, promo_code: promoState.appliedPromoDiscount ? promo?.code || null : null, promo_discount: promoState.appliedPromoDiscount || 0,
         deposit_amount: deposit, payment_method: paymentMethod,
         notes: $('office-notes').value.trim() || null, status: 'reserved'
       };
       const reservationResult = await db.from('reservations').insert(payload).select('reference').single();
       if (reservationResult.error) return result.textContent = `Réservation non enregistrée : ${reservationResult.error.message}`;
-      result.textContent = `Réservation ${reservationResult.data.reference} enregistrée.`;
+      result.textContent = `Réservation ${reservationResult.data.reference} enregistrée.${promoState.appliedPromoDiscount ? ` Code promo appliqué : ${moneyValue(promoState.appliedPromoDiscount)}, en remplacement de la remise automatique.` : (promo ? ' La remise automatique, plus avantageuse, est conservée et le code n’est pas consommé.' : '')}`;
       form.reset();
       refresh();
       if (typeof refreshAll === 'function') await refreshAll();

@@ -45,7 +45,7 @@ function publicQuoteFunction() {
 
 function publicPromoFunctions() {
   const source = read('script.js');
-  const start = source.indexOf('function promoEligibility(quote)');
+  const start = source.indexOf('function promoEligibility(');
   const end = source.indexOf('function setClientTheme', start);
   assert.ok(start >= 0 && end > start, 'éligibilité promo publique identifiée');
   const context = {};
@@ -83,17 +83,18 @@ test('la remise automatique ne s’applique pas avant les seuils et conserve les
   assert.equal(quote.total, quote.rental + quote.deliveryFee + quote.recoveryFee + quote.chauffeurFee);
 });
 
-test('un code manuel se calcule sur le total après remise automatique et reste plafonné', () => {
+test('un code manuel se calcule sur la base avant remise automatique et reste plafonné', () => {
   const office = officePricing();
-  const quote = { days: 5, total: 485000 };
+  const quote = { days: 5, total: 485000, totalBeforeDiscount: 500000, durationDiscount: 15000 };
   const validPromo = office.promoEligibility(quote, { code: '5JOUR', minimum_days: 5, discount_type: 'percent', discount_value: 10 });
   assert.equal(validPromo.valid, true);
-  assert.equal(validPromo.discount, 48500);
+  assert.equal(validPromo.discount, 35000, 'le code remplace la remise automatique de 15 000 Ar');
+  assert.equal(validPromo.appliedPromoDiscount, 50000);
   const ineligiblePromo = office.promoEligibility(quote, { code: '10JOUR', minimum_days: 10, discount_type: 'amount', discount_value: 100000 });
   assert.equal(ineligiblePromo.valid, false);
   assert.equal(ineligiblePromo.discount, 0);
   assert.equal(ineligiblePromo.message, 'Le code 10JOUR nécessite au moins 10 jours.');
-  assert.equal(office.promoEligibility(quote, { code: 'FIXE', discount_type: 'amount', discount_value: 600000 }).discount, quote.total);
+  assert.equal(office.promoEligibility(quote, { code: 'FIXE', discount_type: 'amount', discount_value: 600000 }).discount, 485000);
   assert.equal(office.promoEligibility(quote, null).discount, 0);
 });
 
@@ -111,7 +112,7 @@ test('une période dépassant 12 h sans tarif 24 h doit être chiffrée plutôt 
 test('la réservation bureau persiste le palier et le tarif nécessaires au détail de remise de facture', () => {
   const source = read('admin-enhancements.js');
   assert.match(source, /daily_rate:\s*quote\.rate12[\s\S]*rate_12h:\s*quote\.rate12[\s\S]*distance_band:\s*'0_30'/);
-  assert.match(source, /promo_discount:\s*discount/);
+  assert.match(source, /promo_discount:\s*promoState\.appliedPromoDiscount/);
   assert.match(source, /− remise automatique de durée/);
 });
 
@@ -133,10 +134,11 @@ test('la majoration partenaire reste entière après les remises automatiques et
   assert.equal(quote.partnerSurcharge, 150000);
   assert.equal(quote.rentalAmount, 635000);
   promo.setPromo({ code: 'POURCENT', discount_type: 'percent', discount_value: 10 });
-  assert.equal(promo.checkPromo(quote).discount, 48500);
+  assert.equal(promo.checkPromo(quote).appliedPromoDiscount, 50000);
+  assert.equal(promo.checkPromo(quote).discount, 35000, 'la promo remplace l’automatique déjà intégré au devis');
   promo.setPromo({ code: 'FIXE', discount_type: 'amount', discount_value: 600000 });
-  assert.equal(promo.checkPromo(quote).discount, 485000, 'la remise fixe est plafonnée au tarif de base');
-  assert.equal(quote.rentalAmount - promo.checkPromo(quote).discount, 150000, 'la majoration quotidienne subsiste après promo fixe');
+  assert.equal(promo.checkPromo(quote).appliedPromoDiscount, 500000, 'la remise fixe est plafonnée au tarif de base');
+  assert.equal(quote.rentalAmount - promo.checkPromo(quote).discount, 150000, 'la majoration quotidienne subsiste et la remise auto est remplacée');
 });
 
 test('le mode mensuel conserve le tarif publié sans majoration journalière distincte', () => {
@@ -148,5 +150,45 @@ test('le mode mensuel conserve le tarif publié sans majoration journalière dis
   promo.setPromo({ code: 'MENSUEL', discount_type: 'percent', discount_value: 10 });
   assert.equal(quote.rentalAmount, 485000);
   assert.equal(quote.partnerSurcharge, 0);
-  assert.equal(promo.checkPromo(quote).discount, 48500, 'les règles promo usuelles restent inchangées');
+  assert.equal(promo.checkPromo(quote).discount, 35000, 'le code de 10 % remplace la remise automatique de 3 %');
+});
+
+test('à 5 jours le code de 5 % remplace la remise auto de 3 %, à 10 jours l’auto de 10 % reste seule', () => {
+  const publicQuote = publicQuoteFunction();
+  const promo = publicPromoFunctions();
+  const start = new Date('2026-11-01T07:00:00');
+  const vehicle = { price_12h: 100000, price_24h: 150000, price_per_day: 100000, driver_mode: 'without_driver' };
+
+  const fiveDays = publicQuote(vehicle, start.toISOString(), new Date(start.getTime() + 5 * 86400000).toISOString(), 'day');
+  promo.setPromo({ code: 'FACTURE-5', discount_type: 'percent', discount_value: 5 });
+  const fiveDayPromo = promo.checkPromo(fiveDays);
+  assert.equal(fiveDays.automaticDiscount, 15000);
+  assert.equal(fiveDayPromo.appliedPromoDiscount, 25000);
+  assert.equal(fiveDayPromo.discount, 10000);
+  assert.equal(fiveDays.total - fiveDayPromo.discount, 475000, 'le tarif final correspond à une seule remise de 5 %');
+
+  const tenDays = publicQuote(vehicle, start.toISOString(), new Date(start.getTime() + 10 * 86400000).toISOString(), 'day');
+  const tenDayPromo = promo.checkPromo(tenDays);
+  assert.equal(tenDays.automaticDiscount, 100000);
+  assert.equal(tenDayPromo.appliedPromoDiscount, 0);
+  assert.equal(tenDayPromo.discount, 0);
+  assert.equal(tenDays.total - tenDayPromo.discount, 900000, 'la remise automatique de 10 % l’emporte sans consommation du coupon');
+});
+
+test('la migration garde les références privées et émet un coupon unique de 5 % après validation d’acompte', () => {
+  const sql = read('supabase/migrations/20261222183049_invoice_reference_promos.sql');
+  assert.doesNotMatch(sql, /reserved_by_reservation_id IS DISTINCT FROM v_promo\.reserved_by_reservation_id/);
+  assert.match(sql, /source_reservation_id uuid REFERENCES public\.reservations\(id\) ON DELETE CASCADE/);
+  assert.match(sql, /active = true AND source_reservation_id IS NULL/);
+  assert.match(sql, /'Ce code a déjà été utilisé\.'/);
+  assert.match(sql, /'Code inexistant ou incorrect/);
+  assert.match(sql, /SET active = false, used_at = now\(\), used_by_reservation_id = NEW\.id/);
+  assert.match(sql, /VALUES\s*\(NEW\.reference, 'percent', 5, true, 0, NEW\.id, now\(\) \+ interval '3 months'\)/);
+  assert.match(sql, /OLD\.invoice_released IS TRUE OR NEW\.invoice_released IS NOT TRUE OR coalesce\(NEW\.deposit_amount, 0\) <= 0/);
+  assert.match(sql, /NEW\.booking_group_reference IS DISTINCT FROM NEW\.reference/);
+  assert.doesNotMatch(sql, /UPDATE public\.reservations SET status = 'cancelled' WHERE id = v_promo\.reserved_by_reservation_id/);
+  assert.match(sql, /IF FOUND AND v_previous_status IS DISTINCT FROM 'cancelled'::public\.reservation_status THEN\s+RAISE EXCEPTION 'Ce code est déjà associé à une réservation en cours/);
+  assert.match(sql, /'promo_code', r\.promo_code,[\s\S]*'promo_discount', r\.promo_discount/);
+  assert.match(read('script.js'), /catch \(exception\)[\s\S]*La vérification du code est indisponible/);
+  assert.match(read('admin-enhancements.js'), /catch \(error\)[\s\S]*La vérification du code est indisponible/);
 });
