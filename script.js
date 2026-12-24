@@ -255,6 +255,42 @@ function getClientVehicleName(vehicle) {
     const source = vehicle?.model || vehicle?.name || vehicle?.nom || 'Véhicule';
     return String(source).trim().toUpperCase();
 }
+function formatWhatsAppBookingDate(date, time) {
+    if (!date) return 'À préciser';
+    const parts = String(date).split('-');
+    const formattedDate = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : String(date);
+    return `${formattedDate}${time ? ` à ${time}` : ''}`;
+}
+function buildWhatsAppReservationUrl(car, name, uid, state) {
+    const phone = String(siteConfig.footer?.whatsapp || siteConfig.footer?.telephone || '').replace(/\D/g, '');
+    if (!phone) return '#';
+    const startDate = document.getElementById('booking-start-date')?.value;
+    const endDate = document.getElementById('booking-end-date')?.value;
+    const startTime = document.getElementById('booking-start-time')?.value;
+    const endTime = document.getElementById('booking-end-time')?.value;
+    const distanceSelect = document.getElementById('booking-distance-band');
+    const zone = distanceSelect?.selectedOptions?.[0]?.textContent?.trim() || 'À préciser';
+    const destination = document.getElementById('booking-trip-to')?.value?.trim();
+    const driverMode = car.driver_mode === 'with_driver' ? 'Avec chauffeur' : 'Sans chauffeur';
+    const price = car.pricing
+        ? `12 h : ${car.pricing.half_day || 'Sur devis'} / 24 h : ${car.pricing.full_day || 'Sur devis'}`
+        : car.prix || 'Sur devis';
+    const message = [
+        'Bonjour, je souhaite demander une réservation pour ce véhicule :',
+        `Véhicule : ${name}`,
+        `Référence : ${uid}`,
+        `Départ : ${formatWhatsAppBookingDate(startDate, startTime)}`,
+        `Retour : ${formatWhatsAppBookingDate(endDate, endTime)}`,
+        `Zone d’utilisation : ${zone}${destination ? ` — destination : ${destination}` : ''}`,
+        `Chauffeur : ${driverMode}`,
+        `Tarif affiché : ${price}`,
+        `Disponibilité affichée : ${state.label}`,
+        'Autres périodes éventuelles : à préciser dans votre message.',
+        '',
+        'Merci de confirmer la disponibilité et le tarif final. Cette demande WhatsApp ne bloque pas le véhicule : la réservation sera effective seulement après votre confirmation.'
+    ].join('\n');
+    return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}
 function renderPublicCars() {
     const search = (document.getElementById('fleet-search')?.value || '').trim().toLowerCase();
     const seats = document.getElementById('fleet-seats')?.value || 'all';
@@ -286,7 +322,8 @@ function renderPublicCars() {
         const [statusClass, statusLabel] = currentStatusLabels[currentStatus] || currentStatusLabels.unknown;
         const fleetId = group.id || car.id;
         const safeName = name.replace(/'/g, "\\'");
-        return `<div class="car-card" data-fleet-id="${fleetId}"><div class="car-gallery">${photos.map(photo => `<img src="${photo}" loading="lazy" alt="${name}">`).join('')}</div><div class="car-info"><h3>${name}</h3><small class="car-uid">${escapeFunHtml(uid)}</small><p class="booking-mode-label">${car.driver_mode === 'with_driver' ? 'Location avec chauffeur' : 'Location sans chauffeur'}</p><div class="car-price">${car.pricing ? `<span>12 h : ${car.pricing.half_day || '—'}</span><span>24 h : ${car.pricing.full_day || '—'}</span>` : (car.prix || 'Sur devis')}</div><div class="car-tags"><span><i class="fas fa-cog"></i> ${car.transmission || '—'}</span><span><i class="fas fa-gas-pump"></i> ${car.carburant || car.fuel || '—'}</span><span><i class="fas fa-users"></i> ${car.places || car.seats || '—'}</span></div><p class="car-desc">${description}</p><button type="button" class="fleet-status-button fleet-status-button-card ${statusClass}" onclick="openBookingForFleet('${fleetId}','${safeName}')" aria-label="${name} : ${statusLabel}"><strong><i class="fas fa-circle-check"></i> ${statusLabel}</strong><span>Voir la disponibilité et réserver</span></button><div class="car-actions"><button class="btn btn-primary btn-reserve" ${state.available ? '' : 'disabled'} onclick="openBookingForVehicle('${fleetId}','${safeName}')"><i class="fas fa-calendar-check"></i> Réserver</button><button class="btn btn-outline btn-quote" onclick="openQuoteForVehicle('${fleetId}')"><i class="fas fa-file-invoice"></i> Devis</button><a class="btn btn-whatsapp" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(String(siteConfig.footer.telephone || '').replace(/\D/g, ''))}?text=${encodeURIComponent(`Bonjour, je souhaite un devis pour ${name} (${uid}).`)}"><i class="fab fa-whatsapp"></i> WhatsApp</a></div></div></div>`
+        const whatsappUrl = buildWhatsAppReservationUrl(car, name, uid, state);
+        return `<div class="car-card" data-fleet-id="${fleetId}"><div class="car-gallery">${photos.map(photo => `<img src="${photo}" loading="lazy" alt="${name}">`).join('')}</div><div class="car-info"><h3>${name}</h3><small class="car-uid">${escapeFunHtml(uid)}</small><p class="booking-mode-label">${car.driver_mode === 'with_driver' ? 'Location avec chauffeur' : 'Location sans chauffeur'}</p><div class="car-price">${car.pricing ? `<span>12 h : ${car.pricing.half_day || '—'}</span><span>24 h : ${car.pricing.full_day || '—'}</span>` : (car.prix || 'Sur devis')}</div><div class="car-tags"><span><i class="fas fa-cog"></i> ${car.transmission || '—'}</span><span><i class="fas fa-gas-pump"></i> ${car.carburant || car.fuel || '—'}</span><span><i class="fas fa-users"></i> ${car.places || car.seats || '—'}</span></div><p class="car-desc">${description}</p><button type="button" class="fleet-status-button fleet-status-button-card ${statusClass}" onclick="openBookingForFleet('${fleetId}','${safeName}')" aria-label="${name} : ${statusLabel}"><strong><i class="fas fa-circle-check"></i> ${statusLabel}</strong><span>Voir la disponibilité et réserver</span></button><div class="car-actions"><button class="btn btn-primary btn-reserve" ${state.available ? '' : 'disabled'} onclick="openBookingForVehicle('${fleetId}','${safeName}')"><i class="fas fa-calendar-check"></i> Réserver</button><button class="btn btn-outline btn-quote" onclick="openQuoteForVehicle('${fleetId}')"><i class="fas fa-file-invoice"></i> Devis</button><a class="btn btn-whatsapp" target="_blank" rel="noopener noreferrer" href="${whatsappUrl}" title="Envoyer une demande WhatsApp préremplie ; la réservation reste à confirmer." aria-label="Demander la réservation de ${escapeFunHtml(name)} via WhatsApp"><i class="fab fa-whatsapp"></i> WhatsApp</a></div></div></div>`
     }).join('') || '<p class="fleet-empty">Aucune voiture ne correspond à vos critères.</p>';
 }
 
