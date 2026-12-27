@@ -298,10 +298,10 @@
   }
 
   function ensureBookingSettingsControl(form) {
-    if ($('settings-booking-open')) return;
+    if ($('settings-booking-departure-min')) return;
     const field = document.createElement('div');
     field.className = 'field full';
-    field.innerHTML = '<h3>Réservations en ligne</h3><label for="settings-booking-open">État des réservations client</label><select id="settings-booking-open"><option value="true">Ouvertes — les clients peuvent envoyer une demande</option><option value="false">Fermées — les clients voient un message WhatsApp</option></select><small class="field-note">Enregistrez les paramètres pour appliquer le changement au site client. Les réservations déjà enregistrées ne sont pas modifiées.</small>';
+    field.innerHTML = '<h3>Réservations en ligne</h3><label for="settings-booking-open">État des réservations client</label><select id="settings-booking-open"><option value="true">Ouvertes — les clients peuvent envoyer une demande</option><option value="false">Fermées — les clients voient un message WhatsApp</option></select><div class="date-range"><label for="settings-booking-departure-min">Première date de départ autorisée<input id="settings-booking-departure-min" type="date" required></label><label for="settings-booking-departure-max">Dernière date de départ autorisée (facultatif)<input id="settings-booking-departure-max" type="date"></label></div><small class="field-note">Les dates sont inclusives et concernent le départ de la location, y compris pour chaque période ajoutée. Le retour peut être après la dernière date de départ. Enregistrez les paramètres pour appliquer les changements; les demandes déjà enregistrées ne sont pas modifiées.</small>';
     const seoHeading = [...form.querySelectorAll('h3')].find(heading => heading.textContent.includes('Référencement Google'));
     if (seoHeading) seoHeading.before(field); else form.prepend(field);
   }
@@ -316,21 +316,28 @@
     const values = {'settings-name':settings.header?.nom,'settings-suffixe':settings.header?.suffixe,'settings-logo':settings.header?.logo_url,'settings-address':settings.footer?.adresse,'settings-phone':settings.footer?.telephone,'settings-whatsapp':settings.footer?.whatsapp,'settings-nif':settings.footer?.nif,'settings-stat':settings.footer?.stat,'settings-facebook':settings.social_links?.facebook,'settings-tiktok':settings.social_links?.tiktok,'settings-instagram':settings.social_links?.instagram,'settings-maps':settings.social_links?.maps,'settings-seo-title':settings.seo?.title,'settings-seo-description':settings.seo?.description,'settings-seo-canonical':settings.seo?.canonical};
     Object.entries(values).forEach(([id,value])=>{if($(id))$(id).value=value||'';});
     $('settings-booking-open').value = settings.booking?.online_open === false ? 'false' : 'true';
+    $('settings-booking-departure-min').value = settings.booking?.departure_start_min || '2027-01-15';
+    $('settings-booking-departure-max').value = settings.booking?.departure_start_max || '';
+    $('settings-booking-departure-max').min = $('settings-booking-departure-min').value;
     if (!form.dataset.bound) {
       form.dataset.bound='1';
+      $('settings-booking-departure-min').addEventListener('change',()=>{$('settings-booking-departure-max').min=$('settings-booking-departure-min').value;});
       form.addEventListener('submit',async event=>{
         event.preventDefault();
         const out=$('settings-result');
         const existingResult=await window.rentCarSupabase.from('site_settings').select('settings').eq('id',true).maybeSingle();
         if(existingResult.error){out.textContent=`Erreur : ${existingResult.error.message}`;out.classList.add('error');return;}
         const existing=existingResult.data?.settings||{};
+        const departureMin=$('settings-booking-departure-min').value;
+        const departureMax=$('settings-booking-departure-max').value;
+        if(departureMax && departureMax < departureMin){out.textContent='La dernière date de départ doit être postérieure ou égale à la première.';out.classList.add('error');return;}
         const settings={
           ...existing,
           header:{...(existing.header||{}),nom:$('settings-name').value.trim(),suffixe:$('settings-suffixe').value.trim(),logo_url:$('settings-logo').value.trim()},
           footer:{...(existing.footer||{}),adresse:$('settings-address').value.trim(),telephone:$('settings-phone').value.trim(),whatsapp:$('settings-whatsapp').value.replace(/\D/g,''),nif:$('settings-nif').value.trim(),stat:$('settings-stat').value.trim()},
           social_links:{...(existing.social_links||{}),facebook:$('settings-facebook').value.trim(),tiktok:$('settings-tiktok').value.trim(),instagram:$('settings-instagram').value.trim(),maps:$('settings-maps').value.trim()},
           seo:{...(existing.seo||{}),title:$('settings-seo-title').value.trim(),description:$('settings-seo-description').value.trim(),canonical:$('settings-seo-canonical').value.trim()},
-          booking:{...(existing.booking||{}),online_open:$('settings-booking-open').value==='true'}
+          booking:{...(existing.booking||{}),online_open:$('settings-booking-open').value==='true',departure_start_min:departureMin,departure_start_max:departureMax||null}
         };
         const saved=await window.rentCarSupabase.from('site_settings').upsert({id:true,settings,updated_at:new Date().toISOString()});
         if(saved.error){out.textContent=`Erreur : ${saved.error.message}`;out.classList.add('error');}
