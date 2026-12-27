@@ -24,13 +24,13 @@
     let rental = 0;
     if (band === '0_30') {
       if (hours <= 12) rental = rate12;
-      else if (hours <= 24) rental = rate24 || rate12 * 2;
-      else if (hours <= 36) rental = (rate24 || rate12 * 2) + rate12;
-      else if (hours <= 48) rental = (rate24 || rate12 * 2) * 2;
-      else {
+      else if (hours > 48) {
         rental = rate12 * days;
         rental = Math.round(rental * (days >= 10 ? 0.9 : days >= 5 ? 0.97 : 1));
       }
+      else if (hours <= 24) rental = rate24 || rate12 * 2;
+      else if (hours <= 36) rental = (rate24 || rate12 * 2) + rate12;
+      else rental = (rate24 || rate12 * 2) * 2;
     } else {
       const key = band === '30_100' ? 'price_30_100_per_day' : band === '100_200' ? 'price_100_200_per_day' : 'price_over_200_per_day';
       rental = Number(vehicle[key] || 0) * days;

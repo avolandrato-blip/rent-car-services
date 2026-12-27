@@ -15,6 +15,10 @@
     if (billedHours <= 12) {
       return { requiresQuote: false, rate12, rate24, days, billedHours, rentalAmount: rate12 };
     }
+    if (billedHours > 48) {
+      const discountRate = days >= 10 ? 0.10 : days >= 5 ? 0.03 : 0;
+      return { requiresQuote: false, rate12, rate24, days, billedHours, rentalAmount: Math.round(rate12 * days * (1 - discountRate)) };
+    }
     if (rate24 === null) {
       return { requiresQuote: true, rate12, rate24, days, billedHours, rentalAmount: null };
     }
@@ -23,10 +27,8 @@
     if (billedHours <= 24) rentalAmount = rate24;
     else if (billedHours <= 36) rentalAmount = rate24 + rate12;
     else if (billedHours <= 48) rentalAmount = rate24 * 2;
-    else rentalAmount = rate24 * days;
 
-    const discountRate = billedHours > 48 ? (days >= 10 ? 0.10 : days >= 5 ? 0.03 : 0) : 0;
-    rentalAmount = Math.round(rentalAmount * (1 - discountRate));
+    rentalAmount = Math.round(rentalAmount);
     return { requiresQuote: false, rate12, rate24, days, billedHours, rentalAmount };
   }
 

@@ -98,7 +98,7 @@ test('un code manuel se calcule sur la base avant remise automatique et reste pl
   assert.equal(office.promoEligibility(quote, null).discount, 0);
 });
 
-test('une période dépassant 12 h sans tarif 24 h doit être chiffrée plutôt que sous-tarifée', () => {
+test('une période de 13 à 48 h sans tarif 24 h doit être chiffrée plutôt que sous-tarifée', () => {
   const quote = officePricing().quote(
     { price_12h: 100000, price_24h: null },
     new Date('2026-11-01T07:00:00'),
@@ -109,9 +109,38 @@ test('une période dépassant 12 h sans tarif 24 h doit être chiffrée plutôt 
   assert.equal(quote.quoteReason, 'Tarif 24 heures non renseigné');
 });
 
-test('la réservation bureau persiste le palier et le tarif nécessaires au détail de remise de facture', () => {
+test('une longue durée bureau (>48 h) se calcule avec le tarif 12 h × jours, sans tarif 24 h', () => {
+  const pricing = officePricing();
+  const vehicle = { price_12h: 100000, price_24h: null, price_per_day: 100000, driver_mode: 'with_driver', extra_driver_fee: 30000 };
+  const start = new Date('2026-11-01T07:00:00');
+  const quote = pricing.quote(vehicle, start, new Date(start.getTime() + 4 * 86400000), { driver: true });
+  assert.equal(quote.requiresQuote, false);
+  assert.equal(quote.rental, 400000);
+  assert.equal(quote.distanceBand, '0_30');
+});
+
+test('le choix de distance bureau applique le tarif journalier du palier choisi', () => {
+  const pricing = officePricing();
+  const vehicle = { price_12h: 100000, price_24h: null, price_per_day: 100000, price_30_100_per_day: 200000, price_over_200_per_day: 300000, driver_mode: 'without_driver', driver_fee: 30000 };
+  const start = new Date('2026-11-01T07:00:00');
+  const end = new Date(start.getTime() + 2 * 86400000);
+  const quote30 = pricing.quote(vehicle, start, end, { distanceBand: '30_100' });
+  assert.equal(quote30.requiresQuote, false);
+  assert.equal(quote30.distanceBand, '30_100');
+  assert.equal(quote30.bandRate, 200000);
+  assert.equal(quote30.rental, 400000);
+  assert.equal(quote30.distanceLabel, 'Tana -> 100 km');
+  const quote200 = pricing.quote(vehicle, start, end, { distanceBand: 'over_200' });
+  assert.equal(quote200.rental, 600000);
+  const missing = pricing.quote({ price_12h: 100000, driver_mode: 'without_driver' }, start, end, { distanceBand: '100_200' });
+  assert.equal(missing.requiresQuote, true);
+  assert.equal(missing.quoteReason, 'Tarif de ce palier non renseigné');
+});
+
+test('la réservation bureau persiste le palier choisi et le tarif nécessaires au détail de remise de facture', () => {
   const source = read('admin-enhancements.js');
-  assert.match(source, /daily_rate:\s*quote\.rate12[\s\S]*rate_12h:\s*quote\.rate12[\s\S]*distance_band:\s*'0_30'/);
+  assert.match(source, /id="office-distance-band"/);
+  assert.match(source, /daily_rate:\s*quote\.rate12[\s\S]*rate_12h:\s*quote\.rate12[\s\S]*distance_band:\s*quote\.distanceBand/);
   assert.match(source, /promo_discount:\s*promoState\.appliedPromoDiscount/);
   assert.match(source, /− remise automatique de durée/);
 });

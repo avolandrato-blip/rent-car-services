@@ -132,7 +132,7 @@
   };
 
   function officeBookingMarkup() {
-    return `<div id="office-booking" class="card office-booking-card"><div class="section-head"><div><h2>Nouvelle réservation bureau</h2><span class="eyebrow">Même logique que la réservation client</span></div><button type="button" class="btn outline" id="office-booking-toggle">Réduire</button></div><form id="office-booking-form" class="form-grid"><div class="field"><label>Véhicule</label><select id="office-vehicle" required></select></div><div class="field"><label>Type de location</label><select id="office-rental-type"><option value="day">Jour — 07h00 à 18h00</option><option value="night">Nuit — 19h00 à 06h00</option><option value="24h">24 heures</option></select></div><div class="field"><label>Date de départ</label><input id="office-start-date" type="date" required></div><div class="field"><label>Heure de départ</label><input id="office-start-time" type="time" value="07:00" required></div><div class="field"><label>Date de retour</label><input id="office-end-date" type="date" required></div><div class="field"><label>Heure de retour</label><input id="office-end-time" type="time" value="18:00" required></div><div class="field full"><label>Client existant</label><select id="office-existing-customer"><option value="">Nouveau client</option></select><small class="field-note">Choisissez un client pour préremplir ses informations.</small></div><div class="field"><label>Nom et prénom</label><input id="office-name" required></div><div class="field"><label>Téléphone</label><input id="office-phone" required></div><div class="field"><label>WhatsApp</label><input id="office-whatsapp" required></div><div class="field"><label>Email</label><input id="office-email" type="email"></div><div class="field full"><label>Adresse</label><input id="office-address"></div><div class="field"><label>Permis de conduire</label><input id="office-license"></div><div class="field"><label>Numéro CIN</label><input id="office-cin"></div><div class="field"><label>Départ</label><input id="office-from" placeholder="Lieu de départ"></div><div class="field"><label>Destination</label><input id="office-to" placeholder="Destination"></div><div class="field"><label><input id="office-delivery" type="checkbox"> Livraison — 20 000 Ar</label></div><div class="field"><label><input id="office-recovery" type="checkbox"> Récupération — 20 000 Ar</label></div><div class="field"><label><input id="office-driver" type="checkbox"> Chauffeur</label></div><div class="field"><label>Code promo manuel</label><input id="office-promo" placeholder="7JOUR ou 10JOUR"></div><div class="field"><label>Acompte (Ar)</label><input id="office-deposit" type="number" min="0" value="0"></div><div class="field"><label>Mode de paiement</label><select id="office-payment"><option value="">Aucun acompte</option><option value="espece">Espèce</option><option value="mobile_money">Mobile Money</option></select></div><div class="field full"><label>Notes</label><textarea id="office-notes" rows="2"></textarea></div><div class="field full"><p id="office-quote" class="booking-result"></p><button class="btn primary" type="submit">Enregistrer la réservation bureau</button></div></form><p id="office-result" class="booking-result"></p></div>`;
+    return `<div id="office-booking" class="card office-booking-card"><div class="section-head"><div><h2>Nouvelle réservation bureau</h2><span class="eyebrow">Même logique que la réservation client</span></div><button type="button" class="btn outline" id="office-booking-toggle">Réduire</button></div><form id="office-booking-form" class="form-grid"><div class="field"><label>Véhicule</label><select id="office-vehicle" required></select></div><div class="field"><label for="office-distance-band">Zone d’utilisation autour de Tana (distance)</label><select id="office-distance-band"><option value="0_30">Tana -> 30 km</option><option value="30_100">Tana -> 100 km</option><option value="100_200">Tana -> 200 km</option><option value="over_200">Tana -> +200 km</option></select><small class="field-note" id="office-distance-note">La limite porte sur la distance du trajet aller vers la destination ; le retour n’est pas compté une seconde fois. Au-delà de 30 km, le tarif journalier du palier s’applique.</small></div><div class="field"><label>Type de location</label><select id="office-rental-type"><option value="day">Jour — 07h00 à 18h00</option><option value="night">Nuit — 19h00 à 06h00</option><option value="24h">24 heures</option></select></div><div class="field"><label>Date de départ</label><input id="office-start-date" type="date" required></div><div class="field"><label>Heure de départ</label><input id="office-start-time" type="time" value="07:00" required></div><div class="field"><label>Date de retour</label><input id="office-end-date" type="date" required></div><div class="field"><label>Heure de retour</label><input id="office-end-time" type="time" value="18:00" required></div><div class="field full"><label>Client existant</label><select id="office-existing-customer"><option value="">Nouveau client</option></select><small class="field-note">Choisissez un client pour préremplir ses informations.</small></div><div class="field"><label>Nom et prénom</label><input id="office-name" required></div><div class="field"><label>Téléphone</label><input id="office-phone" required></div><div class="field"><label>WhatsApp</label><input id="office-whatsapp" required></div><div class="field"><label>Email</label><input id="office-email" type="email"></div><div class="field full"><label>Adresse</label><input id="office-address"></div><div class="field"><label>Permis de conduire</label><input id="office-license"></div><div class="field"><label>Numéro CIN</label><input id="office-cin"></div><div class="field"><label>Départ</label><input id="office-from" placeholder="Lieu de départ"></div><div class="field"><label>Destination</label><input id="office-to" placeholder="Destination"></div><div class="field"><label><input id="office-delivery" type="checkbox"> Livraison — 20 000 Ar</label></div><div class="field"><label><input id="office-recovery" type="checkbox"> Récupération — 20 000 Ar</label></div><div class="field"><label><input id="office-driver" type="checkbox"> Chauffeur</label></div><div class="field"><label>Code promo manuel</label><input id="office-promo" placeholder="7JOUR ou 10JOUR"></div><div class="field"><label>Acompte (Ar)</label><input id="office-deposit" type="number" min="0" value="0"></div><div class="field"><label>Mode de paiement</label><select id="office-payment"><option value="">Aucun acompte</option><option value="espece">Espèce</option><option value="mobile_money">Mobile Money</option></select></div><div class="field full"><label>Notes</label><textarea id="office-notes" rows="2"></textarea></div><div class="field full"><p id="office-quote" class="booking-result"></p><button class="btn primary" type="submit">Enregistrer la réservation bureau</button></div></form><p id="office-result" class="booking-result"></p></div>`;
   }
 
   function calculateOfficeBookingQuote(vehicle, start, end, options = {}) {
@@ -143,17 +143,23 @@
     const rate12 = Number(vehicle.price_12h || vehicle.price_per_day || 0);
     const hasRate24 = Number(vehicle.price_24h) > 0;
     const rate24 = hasRate24 ? Number(vehicle.price_24h) : 0;
+    const distanceBand = options.distanceBand || '0_30';
+    const bandPriceKeys = { '30_100': 'price_30_100_per_day', '100_200': 'price_100_200_per_day', 'over_200': 'price_over_200_per_day' };
+    const bandLabels = { '0_30': 'Tana -> 30 km', '30_100': 'Tana -> 100 km', '100_200': 'Tana -> 200 km', 'over_200': 'Tana -> +200 km' };
+    const bandRate = bandPriceKeys[distanceBand] ? Math.max(0, Number(vehicle[bandPriceKeys[distanceBand]] || 0)) : 0;
     let rentalBeforeDiscount = 0;
     let requiresQuote = false;
     let quoteReason = '';
 
-    // Keep the office booking on the same 0–30 km tariff as the standard local booking flow.
-    if (billedHours <= 12) rentalBeforeDiscount = rate12;
+    if (distanceBand !== '0_30') {
+      if (bandRate <= 0) { requiresQuote = true; quoteReason = 'Tarif de ce palier non renseigné'; }
+      else rentalBeforeDiscount = bandRate * days;
+    } else if (billedHours <= 12) rentalBeforeDiscount = rate12;
+    else if (billedHours > 48) rentalBeforeDiscount = rate12 * days;
     else if (!hasRate24) { requiresQuote = true; quoteReason = 'Tarif 24 heures non renseigné'; }
     else if (billedHours <= 24) rentalBeforeDiscount = rate24;
     else if (billedHours <= 36) rentalBeforeDiscount = rate24 + rate12;
-    else if (billedHours <= 48) rentalBeforeDiscount = rate24 * 2;
-    else rentalBeforeDiscount = rate12 * days;
+    else rentalBeforeDiscount = rate24 * 2;
 
     const discountRate = billedHours > 48 ? (days >= 10 ? 0.10 : days >= 5 ? 0.03 : 0) : 0;
     const rental = requiresQuote ? 0 : Math.round(rentalBeforeDiscount * (1 - discountRate));
@@ -163,7 +169,7 @@
     const driverRate = Number(vehicle.driver_mode === 'with_driver' ? (vehicle.extra_driver_fee || 0) : (vehicle.driver_fee || 30000));
     const chauffeurFee = options.driver ? driverRate * days : 0;
     const extraFees = deliveryFee + recoveryFee + chauffeurFee;
-    return { vehicle, start, end, hours, billedHours, days, rate12, rate24, rentalBeforeDiscount, durationDiscount, automaticDiscount: durationDiscount, rental, deliveryFee, recoveryFee, chauffeurFee, options: extraFees, totalBeforeDiscount: rentalBeforeDiscount + extraFees, total: rental + extraFees, requiresQuote, quoteReason };
+    return { vehicle, start, end, hours, billedHours, days, rate12, rate24, distanceBand, distanceLabel: bandLabels[distanceBand] || bandLabels['0_30'], bandRate, rentalBeforeDiscount, durationDiscount, automaticDiscount: durationDiscount, rental, deliveryFee, recoveryFee, chauffeurFee, options: extraFees, totalBeforeDiscount: rentalBeforeDiscount + extraFees, total: rental + extraFees, requiresQuote, quoteReason };
   }
 
   function officePromoEligibility(quote, promo) {
@@ -187,7 +193,7 @@
     const db = window.rentCarSupabase;
     table.insertAdjacentHTML('beforebegin', officeBookingMarkup());
     const form = $('office-booking-form');
-    const ids = ['office-vehicle','office-start-date','office-start-time','office-end-date','office-end-time','office-rental-type','office-deposit','office-delivery','office-recovery','office-driver','office-promo'];
+    const ids = ['office-vehicle','office-distance-band','office-start-date','office-start-time','office-end-date','office-end-time','office-rental-type','office-deposit','office-delivery','office-recovery','office-driver','office-promo'];
     const moneyValue = value => `${Number(value || 0).toLocaleString('fr-FR')} Ar`;
     const getQuote = () => {
       const vehicle = (typeof vehicles !== 'undefined' ? vehicles : []).find(item => item.id === $('office-vehicle')?.value);
@@ -195,18 +201,33 @@
       const endValue = $('office-end-date')?.value && $('office-end-time')?.value ? new Date(`${$('office-end-date').value}T${$('office-end-time').value}`) : null;
       if (!startValue || !endValue || endValue <= startValue) return null;
       return calculateOfficeBookingQuote(vehicle, startValue, endValue, {
+        distanceBand: $('office-distance-band')?.value || '0_30',
         delivery: $('office-delivery').checked,
         recovery: $('office-recovery').checked,
         driver: $('office-driver').checked
       });
     };
+    const refreshDistanceLabels = () => {
+      const vehicle = (typeof vehicles !== 'undefined' ? vehicles : []).find(item => item.id === $('office-vehicle')?.value);
+      const select = $('office-distance-band');
+      if (!select) return;
+      const perDay = value => { const amount = Number(value || 0); return amount > 0 ? `${moneyValue(amount)}/jour` : 'Sur devis'; };
+      const labels = {
+        '0_30': vehicle ? `Tana -> 30 km — 12 h : ${vehicle.price_12h || vehicle.price_per_day ? moneyValue(vehicle.price_12h || vehicle.price_per_day) : 'Sur devis'} · 24 h : ${Number(vehicle.price_24h) > 0 ? moneyValue(vehicle.price_24h) : 'Sur devis'}` : 'Tana -> 30 km',
+        '30_100': `Tana -> 100 km — ${perDay(vehicle?.price_30_100_per_day)}`,
+        '100_200': `Tana -> 200 km — ${perDay(vehicle?.price_100_200_per_day)}`,
+        'over_200': `Tana -> +200 km — ${perDay(vehicle?.price_over_200_per_day)}`
+      };
+      Array.from(select.options || []).forEach(option => { if (labels[option.value]) option.textContent = labels[option.value]; });
+    };
     const refresh = () => {
+      refreshDistanceLabels();
       const quote = getQuote();
       const element = $('office-quote');
       if (!quote) { if (element) element.textContent = ''; return; }
       if (quote.requiresQuote) { element.textContent = `${quote.quoteReason}. Cette période doit être chiffrée avant l’enregistrement.`; return; }
       const autoDiscount = quote.durationDiscount ? ` − remise automatique de durée ${moneyValue(quote.durationDiscount)}` : '';
-      element.textContent = `${quote.vehicle.name || [quote.vehicle.make, quote.vehicle.model].filter(Boolean).join(' ')} · ${quote.vehicle.uid != null ? `UID-${String(quote.vehicle.uid).padStart(6, '0')}` : 'UID —'} · Plaque ${quote.vehicle.registration_number || '—'} — ${quote.days} jour(s) — Location ${moneyValue(quote.rentalBeforeDiscount)}${autoDiscount} + options ${moneyValue(quote.options)} = ${moneyValue(quote.total)}`;
+      element.textContent = `${quote.vehicle.name || [quote.vehicle.make, quote.vehicle.model].filter(Boolean).join(' ')} · ${quote.vehicle.uid != null ? `UID-${String(quote.vehicle.uid).padStart(6, '0')}` : 'UID —'} · Plaque ${quote.vehicle.registration_number || '—'} · Zone : ${quote.distanceLabel} — ${quote.days} jour(s) — Location ${moneyValue(quote.rentalBeforeDiscount)}${autoDiscount} + options ${moneyValue(quote.options)} = ${moneyValue(quote.total)}`;
     };
     ids.forEach(id => $(id)?.addEventListener('input', refresh));
     ids.forEach(id => $(id)?.addEventListener('change', refresh));
@@ -260,7 +281,7 @@
         customer_address: customer.address, customer_license: customer.driving_license, customer_cin: customer.cin,
         start_at: quote.start.toISOString(), end_at: quote.end.toISOString(), with_driver: $('office-driver').checked,
         rental_type: $('office-rental-type').value, daily_rate: quote.rate12, rate_12h: quote.rate12, rate_24h: quote.rate24,
-        days: quote.days, distance_band: '0_30', distance_km: null,
+        days: quote.days, distance_band: quote.distanceBand, distance_km: null,
         trip_from: $('office-from').value.trim() || null, trip_to: $('office-to').value.trim() || null,
         delivery_fee: quote.deliveryFee, recovery_fee: quote.recoveryFee, chauffeur_fee: quote.chauffeurFee,
         extra_fees: quote.options, total_amount: total, promo_code: promoState.appliedPromoDiscount ? promo?.code || null : null, promo_discount: promoState.appliedPromoDiscount || 0,

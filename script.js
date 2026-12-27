@@ -957,17 +957,17 @@ function calculateBookingQuote(vehicle, start, end, rentalType) {
     let quoteReason = '';
     if (distanceBand === '0_30') {
         if (billedHours <= 12) baseRentalAmount = rate12;
-        else if (!hasRate24) { requiresQuote = true; quoteReason = 'Tarif 24 heures non renseigné'; }
-        else if (billedHours <= 24) baseRentalAmount = rate24;
-        else if (billedHours <= 36) baseRentalAmount = rate24 + rate12;
-        else if (billedHours <= 48) baseRentalAmount = rate24 * 2;
-        else {
+        else if (billedHours > 48) {
             rentalBeforeAutoDiscount = rate12 * days;
             baseRentalAmount = rentalBeforeAutoDiscount;
             const discountRate = days >= 10 ? 0.10 : days >= 5 ? 0.03 : 0;
             baseRentalAmount = Math.round(baseRentalAmount * (1 - discountRate));
             automaticDiscount = Math.max(0, rentalBeforeAutoDiscount - baseRentalAmount);
         }
+        else if (!hasRate24) { requiresQuote = true; quoteReason = 'Tarif 24 heures non renseigné'; }
+        else if (billedHours <= 24) baseRentalAmount = rate24;
+        else if (billedHours <= 36) baseRentalAmount = rate24 + rate12;
+        else if (billedHours <= 48) baseRentalAmount = rate24 * 2;
     } else {
         const bandRate = Math.max(0, Number(vehicle[band.priceKey] || 0) - dailySurcharge);
         if (bandRate <= 0) { requiresQuote = true; quoteReason = 'Tarif de ce palier non renseigné'; }
