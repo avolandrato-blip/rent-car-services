@@ -6,8 +6,9 @@
 - Chaque choix ouvre le formulaire de connexion existant correspondant; aucun accès ne contourne l’authentification.
 - Le tableau de bord reste accessible uniquement après authentification Supabase et validation du rôle administrateur actif déjà en place.
 
-## Date minimale des réservations client
+## Plage des dates de départ réservables
 
-- L’interface publique n’accepte les demandes que si chaque date de début de location est le 15 janvier 2027 ou après, y compris les réservations à périodes multiples.
-- La date minimale est visible dans le champ de calendrier et expliquée au client; le contrôle est aussi appliqué à la soumission et côté Supabase pour empêcher le contournement.
-- Cette restriction s’applique aux demandes publiques anonymes et ne bloque pas la saisie des réservations par l’équipe authentifiée.
+- L’administration peut définir une première date de départ autorisée (par défaut le 15 janvier 2027) et, facultativement, une dernière date de départ; les deux bornes sont inclusives.
+- Le formulaire public applique la plage aux dates de départ de toutes les périodes, l’explique au client et bloque les dates hors plage.
+- Supabase vérifie également les dates de départ des réservations publiques anonymes; les réservations enregistrées et les opérations de l’équipe authentifiée ne sont pas bloquées par cette règle.
+- La date de retour peut être postérieure à la dernière date de départ autorisée.

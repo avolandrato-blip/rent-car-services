@@ -65,6 +65,7 @@ async function loadDynamicSiteSettings() {
     const merge = (a, b) => Object.keys(b || {}).reduce((out, key) => { out[key] = b[key] && typeof b[key] === 'object' && !Array.isArray(b[key]) ? merge(out[key] || {}, b[key]) : b[key]; return out; }, { ...a });
     siteConfig = merge(siteConfig, data.settings);
     setClientBookingAvailability(siteConfig.booking?.online_open !== false);
+    applyBookingDepartureDateLimits();
     const seo = siteConfig.seo || {};
     if (seo.title) document.title = seo.title;
     let description = document.querySelector('meta[name="description"]');
@@ -82,6 +83,7 @@ async function initSite() {
     try {
         const resConfig = await fetch('config.json');
         siteConfig = await resConfig.json();
+        applyBookingDepartureDateLimits();
         await loadDynamicSiteSettings();
 
         // 1. Thème et Fond Global (Correction forcée pour soarano.png)
@@ -874,10 +876,45 @@ function renderBookingDistancePrices(vehicle) {
     panel.hidden = false;
     panel.innerHTML = `<div class="booking-distance-prices-title"><strong>Tarifs de ${escapeFunHtml(vehicle.name || vehicle.nom || 'la voiture choisie')}</strong><span>Choisissez un palier pour voir le prix correspondant.</span></div><ul class="booking-distance-price-list">${rows}</ul><small class="booking-distance-price-note">Prix de location hors options et autres frais éventuels. Le palier sélectionné est encadré.</small>`;
 }
-const PUBLIC_BOOKING_START_MIN_DATE = '2027-01-15';
-const PUBLIC_BOOKING_START_MIN_LABEL = '15 janvier 2027';
-function findBookingStartBeforeMinimum(segments) {
-    return segments.find(period => period.start.slice(0, 10) < PUBLIC_BOOKING_START_MIN_DATE) || null;
+const DEFAULT_PUBLIC_BOOKING_START_MIN_DATE = '2027-01-15';
+let PUBLIC_BOOKING_START_MIN_DATE = DEFAULT_PUBLIC_BOOKING_START_MIN_DATE;
+let PUBLIC_BOOKING_START_MAX_DATE = '';
+let PUBLIC_BOOKING_START_MIN_LABEL = '15 janvier 2027';
+let PUBLIC_BOOKING_START_MAX_LABEL = '';
+function isIsoCalendarDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return false;
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+function formatBookingDateLimit(value) {
+    return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00.000Z`));
+}
+function bookingDepartureDateLimitMessage() {
+    if (PUBLIC_BOOKING_START_MAX_DATE) return `Les départs doivent être compris entre le ${PUBLIC_BOOKING_START_MIN_LABEL} et le ${PUBLIC_BOOKING_START_MAX_LABEL}, dates incluses.`;
+    return `Les départs sont acceptés à partir du ${PUBLIC_BOOKING_START_MIN_LABEL}.`;
+}
+function applyBookingDepartureDateLimits(root = document) {
+    const booking = siteConfig.booking || {};
+    PUBLIC_BOOKING_START_MIN_DATE = isIsoCalendarDate(booking.departure_start_min) ? booking.departure_start_min : DEFAULT_PUBLIC_BOOKING_START_MIN_DATE;
+    PUBLIC_BOOKING_START_MAX_DATE = isIsoCalendarDate(booking.departure_start_max) ? booking.departure_start_max : '';
+    PUBLIC_BOOKING_START_MIN_LABEL = formatBookingDateLimit(PUBLIC_BOOKING_START_MIN_DATE);
+    PUBLIC_BOOKING_START_MAX_LABEL = PUBLIC_BOOKING_START_MAX_DATE ? formatBookingDateLimit(PUBLIC_BOOKING_START_MAX_DATE) : '';
+    root.querySelectorAll('#booking-start-date, [data-period-start-date]').forEach(input => {
+        input.min = PUBLIC_BOOKING_START_MIN_DATE;
+        if (PUBLIC_BOOKING_START_MAX_DATE) input.max = PUBLIC_BOOKING_START_MAX_DATE;
+        else input.removeAttribute('max');
+    });
+    const guidance = document.getElementById('booking-time-guidance');
+    if (guidance) guidance.textContent = `${bookingDepartureDateLimitMessage()} La date de retour peut dépasser la dernière date de départ autorisée. La demande reste soumise à la disponibilité réelle du véhicule et du créneau choisi.`;
+}
+function bookingDepartureDateWindowError() {
+    return `${bookingDepartureDateLimitMessage()} Corrigez toutes les périodes concernées.`;
+}
+function findBookingStartOutsideDateWindow(segments) {
+    return segments.find(period => {
+        const startDate = period.start.slice(0, 10);
+        return startDate < PUBLIC_BOOKING_START_MIN_DATE || (PUBLIC_BOOKING_START_MAX_DATE && startDate > PUBLIC_BOOKING_START_MAX_DATE);
+    }) || null;
 }
 function getBookingSegments() {
     const startDate = document.getElementById('booking-start-date')?.value;
@@ -915,8 +952,9 @@ function addBookingPeriod() {
     const row = document.createElement('div');
     row.className = 'booking-extra-period';
     row.dataset.periodIndex = String(index);
-    row.innerHTML = `<div class="booking-extra-period-title"><strong>Période ${index}</strong><button type="button" class="btn btn-link booking-remove-period">Supprimer</button></div><div class="date-range"><label>Date de départ<input data-period-start-date type="date" min="${PUBLIC_BOOKING_START_MIN_DATE}" required></label><label>Heure de départ<select data-period-start-time><option value="07:00">07h00</option><option value="19:00">19h00</option></select></label><label>Date de retour<input data-period-end-date type="date" required></label><label>Heure de retour<select data-period-end-time><option value="18:00">18h00</option><option value="06:00">06h00</option></select></label></div>`;
+    row.innerHTML = `<div class="booking-extra-period-title"><strong>Période ${index}</strong><button type="button" class="btn btn-link booking-remove-period">Supprimer</button></div><div class="date-range"><label>Date de départ<input data-period-start-date type="date" required></label><label>Heure de départ<select data-period-start-time><option value="07:00">07h00</option><option value="19:00">19h00</option></select></label><label>Date de retour<input data-period-end-date type="date" required></label><label>Heure de retour<select data-period-end-time><option value="18:00">18h00</option><option value="06:00">06h00</option></select></label></div>`;
     container.appendChild(row);
+    applyBookingDepartureDateLimits(row);
     row.querySelectorAll('input,select').forEach(el => el.addEventListener('input', updateBookingQuote));
     row.querySelector('.booking-remove-period')?.addEventListener('click', () => { row.remove(); [...container.children].forEach((item, i) => item.querySelector('strong').textContent = `Période ${i + 2}`); updateBookingQuote(); });
 }
@@ -999,10 +1037,11 @@ function updateBookingQuote() {
     }
     renderBookingDistancePrices(vehicle);
     const aggregate = getBookingQuotes(vehicle);
-    const beforeMinimum = findBookingStartBeforeMinimum(aggregate.segments);
-    if (beforeMinimum) {
-        if (quote) quote.textContent = `Les réservations en ligne doivent commencer à partir du ${PUBLIC_BOOKING_START_MIN_LABEL}.`;
-        if (mini) mini.innerHTML = `<strong>Date de départ trop tôt</strong><span>Choisissez une date à partir du ${PUBLIC_BOOKING_START_MIN_LABEL} pour chaque période.</span>`;
+    const outsideDateWindow = findBookingStartOutsideDateWindow(aggregate.segments);
+    if (outsideDateWindow) {
+        const message = bookingDepartureDateWindowError();
+        if (quote) quote.textContent = message;
+        if (mini) mini.innerHTML = `<strong>Date de départ hors période</strong><span>${escapePublicHtml(message)}</span>`;
         return;
     }
     if (!vehicle || !aggregate.segments.length || aggregate.invalid) {
@@ -1053,8 +1092,8 @@ async function submitReservation(event) {
     const vehicle = bookingVehicles.find(item => item.id === document.getElementById('booking-vehicle').value);
     const aggregate = getBookingQuotes(vehicle);
     if (!vehicle || !aggregate.segments.length || aggregate.invalid) { result.className = 'booking-result booking-error'; result.textContent = 'Vérifiez le véhicule et toutes les périodes choisies.'; return; }
-    const beforeMinimum = findBookingStartBeforeMinimum(aggregate.segments);
-    if (beforeMinimum) { result.className = 'booking-result booking-error'; result.textContent = `Les réservations en ligne sont acceptées pour un départ à partir du ${PUBLIC_BOOKING_START_MIN_LABEL}. Corrigez toutes les périodes concernées.`; return; }
+    const outsideDateWindow = findBookingStartOutsideDateWindow(aggregate.segments);
+    if (outsideDateWindow) { result.className = 'booking-result booking-error'; result.textContent = bookingDepartureDateWindowError(); return; }
     for (const item of aggregate.segments) {
         if (getVehicleAvailability(vehicle.id, item.start, item.end) !== 'available') { result.className = 'booking-result booking-error'; result.textContent = `Le véhicule est indisponible sur la période ${formatBookingPeriod(item)}.`; return; }
     }
@@ -1080,7 +1119,7 @@ async function submitReservation(event) {
     const rpcName = segments.length > 1 ? 'create_public_multi_period_reservation' : 'create_public_distance_reservation';
     const rpcPayload = segments.length > 1 ? { ...basePayload, segments } : { ...basePayload, start_at: segments[0].start_at, end_at: segments[0].end_at };
     const { data: created, error } = await window.rentCarSupabase.rpc(rpcName, { p_payload: rpcPayload });
-    if (error) { result.className = 'booking-result booking-error'; result.textContent = /code|promo|promotion|réservation en cours|déjà associé/i.test(error.message || '') ? error.message : 'Impossible d’enregistrer la demande. Vérifiez les disponibilités ou contactez-nous par WhatsApp.'; console.error(error); return; }
+    if (error) { result.className = 'booking-result booking-error'; result.textContent = /code|promo|promotion|réservation en cours|déjà associé|départ en ligne/i.test(error.message || '') ? error.message : 'Impossible d’enregistrer la demande. Vérifiez les disponibilités ou contactez-nous par WhatsApp.'; console.error(error); return; }
     const data = Array.isArray(created) ? created[0] : created;
     const reservationId = data?.id || data?.reservation_ids?.[0];
     const reference = data?.reference || data?.group_reference;
