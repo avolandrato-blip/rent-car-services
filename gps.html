@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suivi GPS — Rent Car Service</title>
+<meta name="description" content="Suivez vos véhicules équipés GPS via la plateforme DAGPS : localisation par plaque ou IMEI, accès par votre compte, application mobile.">
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root{--navy:#0b1f33;--blue:#0d5c8f;--gold:#d9a441;--bg:#f4f7fa;--card:#fff;--muted:#66788a;--line:#e4ebf1}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--navy);font-family:"DM Sans",system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:920px;margin:0 auto;padding:28px 18px 48px}
+  .brand{display:flex;align-items:center;gap:12px;padding:6px 2px 22px}
+  .brand img{height:42px;width:auto}
+  .brand-name{font-weight:800;font-size:19px;letter-spacing:.2px}
+  .brand-name span{color:var(--gold)}
+  .brand-sub{color:var(--muted);font-size:13px;margin-top:2px}
+  .hero{background:var(--navy);color:#fff;border-radius:20px;padding:34px 28px 30px;box-shadow:0 14px 34px #0b1f3322}
+  .eyebrow{color:var(--gold);font-weight:800;letter-spacing:1.6px;font-size:12px;text-transform:uppercase}
+  h1{font-size:32px;line-height:1.15;margin:10px 0 10px}
+  .hero p{color:#c3d4e4;margin:0;max-width:640px;line-height:1.55}
+  .cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:9px;border:0;border-radius:12px;padding:15px 22px;font:inherit;font-weight:800;cursor:pointer;text-decoration:none}
+  .btn-primary{background:var(--gold);color:#241a05;font-size:16px;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+  .btn-primary:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+  .btn-outline{background:transparent;color:#fff;border:1px solid #ffffff55}
+  .countdown{color:#9fb6ca;font-size:13px;margin-top:14px}
+  .countdown button{background:none;border:0;color:var(--gold);font:inherit;font-weight:700;cursor:pointer;padding:0;text-decoration:underline}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 8px 22px #0b1f3308}
+  .card h2{font-size:16px;margin:8px 0 6px}
+  .card p{color:var(--muted);font-size:14px;line-height:1.55;margin:0}
+  .icon{width:40px;height:40px;border-radius:12px;background:#e3f1fb;color:var(--blue);display:flex;align-items:center;justify-content:center;font-size:19px}
+  .links{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+  .links h2{font-size:15px;margin:0 0 8px}
+  .links a{color:var(--blue);font-weight:700}
+  .links p{color:var(--muted);font-size:14px;line-height:1.6;margin:6px 0}
+  .back{display:inline-block;margin-top:18px;color:var(--blue);font-weight:700;text-decoration:none}
+  .foot{color:var(--muted);font-size:12px;margin-top:22px;text-align:center;line-height:1.6}
+  @media(max-width:640px){.grid{grid-template-columns:1fr}h1{font-size:26px}.hero{padding:26px 20px}.btn{width:100%;justify-content:center}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <img src="images/logo.png" alt="Rent Car Service">
+    <div>
+      <div class="brand-name">Rent Car <span>Service</span></div>
+      <div class="brand-sub">67 Ha Nord Ouest, Parking FJKM SALEMA · 034 91 207 26</div>
+    </div>
+  </div>
+
+  <section class="hero">
+    <div class="eyebrow">Suivi des véhicules</div>
+    <h1>Suivi GPS de votre flotte</h1>
+    <p>Accédez à la plateforme DAGPS pour localiser vos véhicules équipés d'un boîtier GPS. La connexion se fait sur le site DAGPS, avec votre compte habituel.</p>
+    <div class="cta-row">
+      <a class="btn btn-primary" id="gps-open" href="http://dagps.net/user/index.aspx">Ouvrir DAGPS — se connecter</a>
+      <a class="btn btn-outline" href="http://dagps.net/user/index.aspx" target="_blank" rel="noopener noreferrer">Ouvrir dans un nouvel onglet</a>
+    </div>
+    <p class="countdown" id="gps-countdown">Redirection automatique vers DAGPS dans <strong id="gps-seconds">12</strong> secondes… <button type="button" id="gps-cancel">Rester sur cette page</button></p>
+  </section>
+
+  <div class="grid">
+    <article class="card">
+      <div class="icon" aria-hidden="true">⌖</div>
+      <h2>Localisation par plaque / IMEI</h2>
+      <p>Retrouvez un véhicule suivi en saisissant son numéro de plaque ou son IMEI sur la plateforme DAGPS.</p>
+    </article>
+    <article class="card">
+      <div class="icon" aria-hidden="true">🔐</div>
+      <h2>Accès par votre compte</h2>
+      <p>Connectez-vous avec votre compte DAGPS (identifiant et mot de passe) sur la page de connexion officielle.</p>
+    </article>
+    <article class="card">
+      <div class="icon" aria-hidden="true">📱</div>
+      <h2>Application mobile</h2>
+      <p>La plateforme propose aussi des applications mobiles. <a href="http://www.gps110.org/Skins/DefaultIndex/app/download.html?lang=en" target="_blank" rel="noopener noreferrer">Télécharger l'application</a></p>
+    </article>
+    <article class="card">
+      <div class="icon" aria-hidden="true">🛠</div>
+      <h2>Assistance Rent Car Service</h2>
+      <p>Un véhicule non localisé ou un boîtier inactif ? Contactez-nous au <strong>034 91 207 26</strong> (67 Ha Nord Ouest, Parking FJKM SALEMA).</p>
+    </article>
+  </div>
+
+  <div class="links">
+    <h2>Points essentiels à retenir</h2>
+    <p>• La page de connexion DAGPS est hébergée en <strong>HTTP</strong> (sans HTTPS) : elle s'ouvre donc en pleine page, pas dans l'admin.</p>
+    <p>• Après connexion, DAGPS peut ouvrir son suivi en pleine page : c'est le comportement prévu par la plateforme.</p>
+    <p>• Gardez votre identifiant et votre mot de passe DAGPS pour vous : ne les partagez jamais par message.</p>
+  </div>
+
+  <a class="back" href="admin.html">← Retour à l'administration</a>
+  <div class="foot">Rent Car Service — Suivi GPS via la plateforme DAGPS (dagps.net).<br>Page d'accès rapide pour l'équipe.</div>
+</div>
+<script>
+(function () {
+  var URL = 'http://dagps.net/user/index.aspx';
+  var seconds = 12;
+  var el = document.getElementById('gps-seconds');
+  var box = document.getElementById('gps-countdown');
+  var timer = setInterval(function () {
+    seconds -= 1;
+    if (seconds <= 0) {
+      clearInterval(timer);
+      window.location.href = URL;
+      return;
+    }
+    if (el) el.textContent = String(seconds);
+  }, 1000);
+  var cancel = document.getElementById('gps-cancel');
+  if (cancel) cancel.addEventListener('click', function () {
+    clearInterval(timer);
+    if (box) box.textContent = 'Redirection annulée. Utilisez le bouton ci-dessus quand vous êtes prêt.';
+  });
+  var open = document.getElementById('gps-open');
+  if (open) open.addEventListener('click', function () { clearInterval(timer); });
+})();
+</script>
+</body>
+</html>
